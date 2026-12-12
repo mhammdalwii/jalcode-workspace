@@ -9,3 +9,6 @@ frontend/.env.local
 # Build files (Backend)
 backend/*.exe
 backend/*.out
+# File lokal di server (jangan di-commit)
+backend/.env.db
+backend/docker-compose.override.yml
