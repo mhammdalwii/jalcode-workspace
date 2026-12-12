@@ -1,9 +1,10 @@
-import { useState, useRef, useEffect } from "react"; // 🚀 Tambah useEffect
-import { X, Printer, FileSignature } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { Printer, FileSignature, Eye, CheckCircle2, AlertCircle } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import SPKDocument from "@/components/pdf/SPKDocument";
 import { Project } from "@/types";
 import CurrencyInput from "@/components/ui/CurrencyInput";
+import { Button, Field, FormSection, Modal, cn, inputClass, selectClass } from "@/components/ui/kit";
 
 interface SPKModalProps {
   isOpen: boolean;
@@ -30,7 +31,7 @@ export default function SPKModal({ isOpen, onClose, project, clientSignature }: 
     maintenance: 3,
   });
 
-  // 🚀 STATE BARU: Menyimpan ID Anggota Tim yang dipilih sebagai Penanggung Jawab
+  // Menyimpan ID Anggota Tim yang dipilih sebagai Penanggung Jawab
   const [selectedPjId, setSelectedPjId] = useState<number>(0);
 
   const teamMembers = project?.team_members || [];
@@ -50,116 +51,101 @@ export default function SPKModal({ isOpen, onClose, project, clientSignature }: 
 
   if (!isOpen || !project) return null;
 
-  // 🚀 Cari objek anggota tim yang terpilih untuk dikirim ke dokumen PDF
+  // Cari objek anggota tim yang terpilih untuk dikirim ke dokumen PDF
   const selectedPj = teamMembers.find((m) => m.id === selectedPjId) || null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full flex flex-col overflow-hidden max-h-[90vh]">
-        {/* HEADER */}
-        <div className="p-4 border-b flex justify-between items-center bg-gray-50 shrink-0">
-          <h3 className="font-bold flex items-center gap-2 text-gray-800">
-            <FileSignature className="text-gray-900" /> Draft Perjanjian Kerja (SPK)
-          </h3>
-          <button onClick={onClose} className="p-2 hover:bg-gray-200 rounded-full">
-            <X size={20} />
-          </button>
-        </div>
-
-        {/* BODY (FORM) */}
-        <div className="p-6 space-y-4 overflow-y-auto">
-          {/* 🚀 DROPDOWN PILIH PENANGGUNG JAWAB (PIHAK KEDUA) */}
-          <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100 mb-2">
-            <label className="block text-xs font-bold text-blue-700 mb-1 tracking-wider uppercase">Penanggung Jawab Jalcode (Pihak Kedua)</label>
-            <select
-              value={selectedPjId}
-              onChange={(e) => setSelectedPjId(Number(e.target.value))}
-              className="w-full border border-blue-200 rounded-lg p-2 text-sm text-black bg-white outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-            >
-              <option value={0}>Muhammad Alwi (Founder - Default Fallback)</option>
-              {teamMembers.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name} ({member.role})
-                </option>
-              ))}
-            </select>
-            <p className="text-[11px] text-blue-600/80 mt-1 italic">* Nama yang dipilih akan tercantum di dokumen SPK sebagai PIHAK KEDUA yang bertanda tangan.</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-gray-500 mb-1 tracking-wider uppercase">Biaya Total Proyek (Rp)</label>
-              <CurrencyInput
-                value={spkData.cost}
-                onChange={(val) => setSpkData({ ...spkData, cost: val })}
-                className="w-full border rounded-lg p-2 text-sm text-black outline-none focus:ring-2 focus:ring-gray-900"
-                placeholder="Contoh: 5.000.000"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-gray-500 mb-1 tracking-wider uppercase">Waktu Pengerjaan (Hari)</label>
-              <input type="number" value={spkData.duration} onChange={(e) => setSpkData({ ...spkData, duration: e.target.value })} className="w-full border rounded-lg p-2 text-sm text-black outline-none focus:ring-2 focus:ring-gray-900" />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-gray-500 mb-1 tracking-wider uppercase">DP (Termin 1) %</label>
-              <input
-                type="number"
-                value={spkData.dpPercent}
-                onChange={(e) => setSpkData({ ...spkData, dpPercent: Number(e.target.value) })}
-                className="w-full border rounded-lg p-2 text-sm text-black outline-none focus:ring-2 focus:ring-gray-900"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-gray-500 mb-1 tracking-wider uppercase">Termin 2 %</label>
-              <input
-                type="number"
-                value={spkData.t2Percent}
-                onChange={(e) => setSpkData({ ...spkData, t2Percent: Number(e.target.value) })}
-                className="w-full border rounded-lg p-2 text-sm text-black outline-none focus:ring-2 focus:ring-gray-900"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-gray-500 mb-1 tracking-wider uppercase">Batas Revisi (Kali)</label>
-              <input
-                type="number"
-                value={spkData.revisions}
-                onChange={(e) => setSpkData({ ...spkData, revisions: Number(e.target.value) })}
-                className="w-full border rounded-lg p-2 text-sm text-black outline-none focus:ring-2 focus:ring-gray-900"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-gray-500 mb-1 tracking-wider uppercase">Garansi Maintenance (Bulan)</label>
-              <input
-                type="number"
-                value={spkData.maintenance}
-                onChange={(e) => setSpkData({ ...spkData, maintenance: Number(e.target.value) })}
-                className="w-full border rounded-lg p-2 text-sm text-black outline-none focus:ring-2 focus:ring-gray-900"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* FOOTER ACTION */}
-        <div className="p-4 border-t bg-gray-50 flex justify-end gap-3 shrink-0">
-          <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      icon={FileSignature}
+      size="2xl"
+      title="Draft perjanjian kerja (SPK)"
+      description={`Surat perintah kerja untuk ${project.title}`}
+      bodyClassName="p-0!"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
             Batal
-          </button>
-          <button onClick={handlePrint} className="px-6 py-2 bg-gray-900 text-white rounded-lg font-bold flex items-center gap-2 hover:bg-gray-800 transition">
-            <Printer size={18} /> Cetak SPK PDF
-          </button>
+          </Button>
+          <Button icon={Printer} onClick={handlePrint}>
+            Cetak / Simpan PDF
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 lg:h-[calc(88dvh-8.5rem)] lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        {/* FORM */}
+        <div className="space-y-8 px-5 py-5 sm:px-6 lg:overflow-y-auto lg:border-r lg:border-slate-100">
+          <FormSection title="Para pihak">
+            <Field label="Penanggung jawab Jalcode (pihak kedua)" htmlFor="spk-pj" hint="Nama yang dipilih akan tercantum di dokumen SPK sebagai PIHAK KEDUA yang bertanda tangan.">
+              <select id="spk-pj" value={selectedPjId} onChange={(e) => setSelectedPjId(Number(e.target.value))} className={selectClass()}>
+                <option value={0}>Muhammad Alwi (Founder - Default Fallback)</option>
+                {teamMembers.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name} ({member.role})
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div
+              className={cn(
+                "flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium",
+                clientSignature ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700",
+              )}
+            >
+              {clientSignature ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+              {clientSignature ? "Tanda tangan klien sudah tersedia." : "Tanda tangan klien belum dibubuhkan."}
+            </div>
+          </FormSection>
+
+          <FormSection title="Nilai & waktu">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Biaya total proyek (Rp)">
+                <CurrencyInput value={spkData.cost} onChange={(val) => setSpkData({ ...spkData, cost: val })} className={cn(inputClass(), "tabular-nums")} placeholder="Contoh: 5.000.000" />
+              </Field>
+              <Field label="Waktu pengerjaan (hari)" htmlFor="spk-duration">
+                <input id="spk-duration" type="number" value={spkData.duration} onChange={(e) => setSpkData({ ...spkData, duration: e.target.value })} className={inputClass()} />
+              </Field>
+            </div>
+          </FormSection>
+
+          <FormSection title="Termin pembayaran">
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="DP (termin 1) %" htmlFor="spk-dp">
+                <input id="spk-dp" type="number" value={spkData.dpPercent} onChange={(e) => setSpkData({ ...spkData, dpPercent: Number(e.target.value) })} className={inputClass()} />
+              </Field>
+              <Field label="Termin 2 %" htmlFor="spk-t2">
+                <input id="spk-t2" type="number" value={spkData.t2Percent} onChange={(e) => setSpkData({ ...spkData, t2Percent: Number(e.target.value) })} className={inputClass()} />
+              </Field>
+            </div>
+          </FormSection>
+
+          <FormSection title="Revisi & garansi">
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Batas revisi (kali)" htmlFor="spk-revisions">
+                <input id="spk-revisions" type="number" value={spkData.revisions} onChange={(e) => setSpkData({ ...spkData, revisions: Number(e.target.value) })} className={inputClass()} />
+              </Field>
+              <Field label="Garansi maintenance (bulan)" htmlFor="spk-maintenance">
+                <input id="spk-maintenance" type="number" value={spkData.maintenance} onChange={(e) => setSpkData({ ...spkData, maintenance: Number(e.target.value) })} className={inputClass()} />
+              </Field>
+            </div>
+          </FormSection>
         </div>
 
-        {/* TEMPLATE TERSEMBUNYI UNTUK PRINT */}
-        <div className="hidden">
-          <SPKDocument ref={printRef} project={project} clientSignature={clientSignature} spkData={spkData} pj={selectedPj} />
+        {/* PRATINJAU DOKUMEN (juga sumber cetak) */}
+        <div className="flex min-h-0 flex-col bg-slate-100 lg:overflow-hidden">
+          <div className="flex shrink-0 items-center gap-2 border-b border-slate-200/70 px-5 py-2.5 text-xs font-medium text-slate-500 sm:px-6">
+            <Eye size={14} /> Pratinjau dokumen
+            <span className="ml-auto rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200">A4</span>
+          </div>
+          <div className="flex-1 overflow-auto p-4 sm:p-6">
+            <div className="light-scope mx-auto w-fit overflow-hidden rounded-sm bg-surface shadow-lg ring-1 ring-slate-200 [zoom:0.42] sm:[zoom:0.7] lg:[zoom:0.6] xl:[zoom:0.78]">
+              <SPKDocument ref={printRef} project={project} clientSignature={clientSignature} spkData={spkData} pj={selectedPj} />
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

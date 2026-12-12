@@ -1,9 +1,10 @@
-import { Edit, Trash2, Key } from "lucide-react";
+import { Check, Copy, KeyRound, Pencil, Trash2, Users } from "lucide-react";
+import { Avatar, Badge, Button, EmptyState, IconButton, Modal, table, cn } from "@/components/ui/kit";
 import { TeamMember } from "@/types";
 import toast from "react-hot-toast";
-import Cookies from "js-cookie";
 import { useState } from "react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import { fetchWithAuth } from "@/utils/fetchApi";
 
 interface TeamTableProps {
   teams: TeamMember[];
@@ -19,6 +20,20 @@ export default function TeamTable({ teams, onEdit, onDelete, isAdmin }: TeamTabl
   // 🚀 STATE UNTUK MODAL RESET PASSWORD
   const [resetModalData, setResetModalData] = useState<{ id: number | null; name: string }>({ id: null, name: "" });
   const [isResetting, setIsResetting] = useState(false);
+  // Password sementara dari server: hanya ditampilkan sekali, tidak disimpan di mana pun
+  const [tempPassword, setTempPassword] = useState<{ name: string; password: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const copyTempPassword = async () => {
+    if (!tempPassword) return;
+    try {
+      await navigator.clipboard.writeText(tempPassword.password);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Gagal menyalin, salin manual saja.");
+    }
+  };
 
   // Fungsi Eksekusi Reset Password (Dipanggil oleh Modal)
   const executeResetPassword = async () => {
@@ -26,21 +41,18 @@ export default function TeamTable({ teams, onEdit, onDelete, isAdmin }: TeamTabl
 
     setIsResetting(true);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/teams/${resetModalData.id}/reset-password`, {
+      const res = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/teams/${resetModalData.id}/reset-password`, {
         method: "PUT",
-        headers: {
-          Authorization: `Bearer ${Cookies.get("token")}`,
-        },
       });
 
       const data = await res.json();
 
       if (!res.ok) throw new Error(data.error || "Gagal mereset password");
 
-      toast.success(`Berhasil! Password ${resetModalData.name} sekarang adalah: jalcode123`, { duration: 5000 });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
-      toast.error(err.message);
+      setCopied(false);
+      setTempPassword({ name: resetModalData.name, password: data.temporary_password });
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal mereset password");
     } finally {
       setIsResetting(false);
       setResetModalData({ id: null, name: "" }); // Tutup modal setelah selesai
@@ -48,50 +60,47 @@ export default function TeamTable({ teams, onEdit, onDelete, isAdmin }: TeamTabl
   };
 
   if (!teams || teams.length === 0) {
-    return <div className="p-8 text-center text-gray-500">Belum ada anggota tim yang ditambahkan.</div>;
+    return <EmptyState icon={Users} title="Belum ada anggota tim" description="Anggota yang ditambahkan atau cocok dengan pencarian akan tampil di sini." />;
   }
 
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-gray-50 text-gray-500 text-sm border-b">
-              <th className="p-4 font-medium">Nama Anggota</th>
-              <th className="p-4 font-medium">Peran / Posisi</th>
-              <th className="p-4 font-medium">Email Address</th>
-              {isAdmin && <th className="p-4 font-medium text-right">Aksi</th>}
+      <div className={table.wrap}>
+        <table className={table.root}>
+          <thead className={table.thead}>
+            <tr>
+              <th className={table.th}>Anggota</th>
+              <th className={table.th}>Peran</th>
+              <th className={table.th}>Email</th>
+              {isAdmin && <th className={`${table.th} text-right`}>Aksi</th>}
             </tr>
           </thead>
-          <tbody>
+          <tbody className={table.tbody}>
             {teams.map((t) => (
-              <tr key={t.id} className="hover:bg-gray-50 transition border-b last:border-0">
-                <td className="p-4 font-semibold text-gray-900">{t.name}</td>
-                <td className="p-4 text-sm text-gray-600">
-                  <span className="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-lg font-medium">{t.role}</span>
+              <tr key={t.id} className={table.tr}>
+                <td className={table.td}>
+                  <div className="flex items-center gap-3">
+                    <Avatar name={t.name} />
+                    <span className="font-medium text-slate-900">{t.name}</span>
+                  </div>
                 </td>
-                <td className="p-4 text-sm text-gray-600">{t.email}</td>
-
-                <td className="p-4 text-right">
-                  {isAdmin && (
-                    <div className="flex justify-end gap-2 items-center">
-                      {/* 🚀 TOMBOL RESET PASSWORD: Buka Modal */}
-                      <button onClick={() => setResetModalData({ id: t.id, name: t.name })} title="Reset Password ke Default" className="p-1.5 text-amber-500 hover:text-amber-600 bg-amber-50 hover:bg-amber-100 rounded-md transition">
-                        <Key size={16} />
-                      </button>
-
-                      {/* TOMBOL EDIT */}
-                      <button onClick={() => onEdit(t)} className="p-1.5 text-slate-400 hover:text-blue-600 transition">
-                        <Edit size={16} />
-                      </button>
-
-                      {/* 🚀 TOMBOL HAPUS: Buka Modal */}
-                      <button onClick={() => setDeleteModalId(t.id)} className="p-1.5 text-slate-400 hover:text-red-600 transition">
-                        <Trash2 size={16} />
-                      </button>
+                <td data-label="Peran" className={table.td}>
+                  <Badge tone={t.role === "Admin" || t.role === "Founder" ? "purple" : "blue"}>{t.role}</Badge>
+                </td>
+                <td data-label="Email" className={cn(table.td, table.wide)}>
+                  <a href={`mailto:${t.email}`} className="hover:text-primary hover:underline">
+                    {t.email}
+                  </a>
+                </td>
+                {isAdmin && (
+                  <td className={cn(table.td, table.actionsCell)}>
+                    <div className={table.actions}>
+                      <IconButton icon={KeyRound} label="Reset password" tone="warning" onClick={() => setResetModalData({ id: t.id, name: t.name })} />
+                      <IconButton icon={Pencil} label="Edit anggota" tone="primary" onClick={() => onEdit(t)} />
+                      <IconButton icon={Trash2} label="Hapus anggota" tone="danger" onClick={() => setDeleteModalId(t.id)} />
                     </div>
-                  )}
-                </td>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -101,7 +110,7 @@ export default function TeamTable({ teams, onEdit, onDelete, isAdmin }: TeamTabl
       {/* 🚀 MODAL KONFIRMASI HAPUS ANGGOTA */}
       <ConfirmModal
         isOpen={deleteModalId !== null}
-        title="Hapus Anggota Tim?"
+        title="Hapus anggota tim?"
         message="Apakah kamu yakin ingin menghapus anggota tim ini?"
         onClose={() => setDeleteModalId(null)}
         onConfirm={() => {
@@ -115,12 +124,41 @@ export default function TeamTable({ teams, onEdit, onDelete, isAdmin }: TeamTabl
       {/* 🚀 MODAL KONFIRMASI RESET PASSWORD */}
       <ConfirmModal
         isOpen={resetModalData.id !== null}
-        title="Reset Password?"
-        message={`Apakah kamu yakin ingin mereset password untuk ${resetModalData.name}?`}
+        title="Reset password?"
+        confirmText="Ya, reset"
+        message={`Password ${resetModalData.name} akan diganti dengan password sementara acak dan sesi login-nya di semua perangkat akan dikeluarkan.`}
         isLoading={isResetting}
         onClose={() => setResetModalData({ id: null, name: "" })}
         onConfirm={executeResetPassword}
       />
+
+      {/* Password sementara hasil reset: tampil sekali */}
+      <Modal
+        isOpen={tempPassword !== null}
+        onClose={() => setTempPassword(null)}
+        title="Password sementara"
+        description={tempPassword ? `Berikan ke ${tempPassword.name} lewat jalur pribadi.` : undefined}
+        icon={KeyRound}
+        size="sm"
+        confirmDiscard={false}
+        footer={
+          <Button variant="primary" onClick={() => setTempPassword(null)}>
+            Selesai
+          </Button>
+        }
+      >
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 pl-3">
+            <code className="min-w-0 flex-1 select-all break-all font-mono text-base font-semibold tracking-wide text-slate-900">{tempPassword?.password}</code>
+            <Button variant="secondary" size="sm" icon={copied ? Check : Copy} onClick={copyTempPassword}>
+              {copied ? "Tersalin" : "Salin"}
+            </Button>
+          </div>
+          <p className="text-xs leading-relaxed text-slate-500">
+            Password ini hanya ditampilkan sekali. Minta anggota segera menggantinya di menu <span className="font-medium text-slate-700">Pengaturan → Keamanan</span> setelah login.
+          </p>
+        </div>
+      </Modal>
     </>
   );
 }

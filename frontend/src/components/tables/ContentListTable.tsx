@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
-import { Edit, Trash2, Calendar, MessageSquare, Globe, AtSign, CheckCircle2, XCircle, AlertTriangle, MoreHorizontal, ExternalLink, Tag } from "lucide-react";
+import { contentPermissions } from "@/utils/contentAccess";
+import { Pencil, Trash2, CalendarRange, MessageSquare, Globe, AtSign, Check, X, XCircle, AlertTriangle, StickyNote, ExternalLink, Tag, Hourglass } from "lucide-react";
 import { ContentPlan } from "@/types";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Pagination from "@/components/ui/Pagination"; // 🚀 IMPOR KOMPONEN PAGINATION BARU
+import { AvatarStack, Badge, Button, EmptyState, Field, IconButton, Modal, cn, formatDate, statusTone, table, textareaClass, type BadgeTone } from "@/components/ui/kit";
 
 interface ContentListTableProps {
   contents: ContentPlan[];
@@ -10,19 +12,22 @@ interface ContentListTableProps {
   onDelete: (id: number) => void;
   onStatusChange: (id: number, newStatus: string, reason?: string) => void;
   isAdmin: boolean;
+  currentUserId?: number | null;
   isFounder: boolean;
 }
 
 const STATUS_OPTIONS = [
-  { id: "Ide", label: "💡 Ideation", color: "bg-slate-100 text-slate-700" },
-  { id: "Drafting", label: "✍️ Drafting", color: "bg-amber-100 text-amber-700" },
-  { id: "Review", label: "👀 Review", color: "bg-blue-100 text-blue-700" },
-  { id: "Terjadwal", label: "⏳ Terjadwal", color: "bg-purple-100 text-purple-700" },
-  { id: "Publish", label: "✅ Published", color: "bg-emerald-100 text-emerald-700" },
-  { id: "Ditolak", label: "❌ Ditolak", color: "bg-red-100 text-red-700" },
+  { id: "Ide", label: "Ideation" },
+  { id: "Drafting", label: "Drafting" },
+  { id: "Review", label: "Review" },
+  { id: "Terjadwal", label: "Terjadwal" },
+  { id: "Publish", label: "Published" },
+  { id: "Ditolak", label: "Ditolak" },
 ];
 
-export default function ContentListTable({ contents, onEdit, onDelete, onStatusChange, isAdmin, isFounder }: ContentListTableProps) {
+const SHORT_DATE: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
+
+export default function ContentListTable({ contents, onEdit, onDelete, onStatusChange, isAdmin, isFounder, currentUserId = null }: ContentListTableProps) {
   const [deleteModalId, setDeleteModalId] = useState<number | null>(null);
   const [rejectModalId, setRejectModalId] = useState<number | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -41,61 +46,77 @@ export default function ContentListTable({ contents, onEdit, onDelete, onStatusC
   const endIndex = startIndex + ITEMS_PER_PAGE;
   const currentContents = contents.slice(startIndex, endIndex);
 
-  const getPlatformStyle = (platform: string) => {
+  const getPlatformStyle = (platform: string): { icon: React.ReactNode; tone: BadgeTone } => {
     switch (platform.toLowerCase()) {
       case "instagram":
-        return { icon: <AtSign size={12} />, color: "text-pink-600 bg-pink-50 border-pink-200" };
+        return { icon: <AtSign size={11} />, tone: "pink" };
       case "blog seo":
-        return { icon: <Globe size={12} />, color: "text-emerald-600 bg-emerald-50 border-emerald-200" };
+        return { icon: <Globe size={11} />, tone: "green" };
       default:
-        return { icon: <MessageSquare size={12} />, color: "text-blue-600 bg-blue-50 border-blue-200" };
+        return { icon: <MessageSquare size={11} />, tone: "blue" };
     }
   };
 
   const getStatusBadge = (status: string) => {
     const found = STATUS_OPTIONS.find((s) => s.id === status);
-    return found ? (
-      <span className={`px-2.5 py-1 text-xs font-semibold rounded-md whitespace-nowrap ${found.color}`}>{found.label}</span>
-    ) : (
-      <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-gray-100 text-gray-700">{status}</span>
+    return (
+      <Badge tone={statusTone(status)} dot>
+        {found ? found.label : status}
+      </Badge>
     );
   };
 
   const getPriorityBadge = (priority?: string) => {
     switch (priority?.toLowerCase()) {
       case "tinggi":
-        return <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-100 text-red-700 border border-red-200 shadow-sm shrink-0">🔴 Tinggi</span>;
+        return (
+          <Badge tone="red" dot className="shrink-0">
+            Tinggi
+          </Badge>
+        );
       case "sedang":
-        return <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-700 border border-amber-200 shadow-sm shrink-0">🟡 Sedang</span>;
+        return (
+          <Badge tone="yellow" dot className="shrink-0">
+            Sedang
+          </Badge>
+        );
       case "rendah":
-        return <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-700 border border-emerald-200 shadow-sm shrink-0">🟢 Rendah</span>;
+        return (
+          <Badge tone="green" dot className="shrink-0">
+            Rendah
+          </Badge>
+        );
       default:
         return null;
     }
   };
 
+  const submitReject = () => {
+    if (rejectModalId !== null && rejectReason.trim() !== "") {
+      onStatusChange(rejectModalId, "Ditolak", rejectReason);
+      setRejectModalId(null);
+    }
+  };
+
   return (
     <>
-      <div className="overflow-x-auto pb-6">
-        <table className="w-full text-sm text-left text-gray-700">
-          <thead className="text-xs text-gray-500 uppercase bg-gray-50/80 border-b border-gray-200">
+      <div className={table.wrap}>
+        <table className={table.root}>
+          <thead className={table.thead}>
             <tr>
-              <th className="px-6 py-4 w-[28%] font-semibold tracking-wider">Judul & Aset Konten</th>
-              <th className="px-6 py-4 font-semibold tracking-wider w-40">Platform & Pilar</th>
-              <th className="px-6 py-4 font-semibold tracking-wider w-36">Status</th>
-              <th className="px-6 py-4 font-semibold tracking-wider w-40">Timeline Pengerjaan</th>
-              <th className="px-6 py-4 font-semibold tracking-wider">PIC Tim</th>
-              {isAdmin && <th className="px-6 py-4 font-semibold tracking-wider text-center w-24">Aksi</th>}
+              <th className={cn(table.th, "w-[28%]")}>Judul & Aset Konten</th>
+              <th className={cn(table.th, "w-44")}>Platform & Pilar</th>
+              <th className={cn(table.th, "w-40")}>Status</th>
+              <th className={cn(table.th, "w-40")}>Timeline</th>
+              <th className={table.th}>PIC Tim</th>
+              <th className={cn(table.th, "text-right")}>Aksi</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 bg-white">
+          <tbody className={table.tbody}>
             {contents.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-6 py-12 text-center text-gray-400">
-                  <div className="flex flex-col items-center gap-2">
-                    <Calendar size={32} className="text-gray-300" />
-                    <p>Belum ada rencana konten.</p>
-                  </div>
+                <td colSpan={6}>
+                  <EmptyState icon={CalendarRange} title="Belum ada rencana konten" description="Ide dan rencana konten yang dibuat atau cocok dengan filter akan tampil di sini." />
                 </td>
               </tr>
             ) : (
@@ -103,13 +124,15 @@ export default function ContentListTable({ contents, onEdit, onDelete, onStatusC
               currentContents.map((content) => {
                 const isWaitingApproval = content.status === "Ide" && !isFounder;
                 const isRejected = content.status === "Ditolak";
+                const { canEdit, canDelete } = contentPermissions(content, isAdmin, currentUserId);
                 const platforms = Array.isArray(content.platform) ? content.platform : [content.platform];
+                const pics = content.pics ?? [];
 
                 return (
-                  <tr key={content.id} className="hover:bg-slate-50/50 transition-colors group">
-                    <td className="px-6 py-4 align-top">
-                      <div className="flex items-start gap-2 mb-2">
-                        <p className="font-bold text-slate-900 leading-snug">{content.title}</p>
+                  <tr key={content.id} className={table.tr}>
+                    <td className={cn(table.td, "align-top")}>
+                      <div className="flex items-start gap-2">
+                        <p className="font-semibold leading-snug text-slate-900">{content.title}</p>
                         {getPriorityBadge(content.priority)}
                       </div>
 
@@ -118,51 +141,54 @@ export default function ContentListTable({ contents, onEdit, onDelete, onStatusC
                           href={content.asset_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 mb-2 bg-blue-50 text-blue-700 hover:bg-blue-100 hover:shadow-sm text-[10px] font-bold uppercase tracking-wider rounded-md border border-blue-200 transition-all w-max"
-                          title="Buka File Aset/Draft Konten"
+                          className="mt-1.5 inline-flex w-max items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                          title="Buka file aset/draft konten"
                         >
-                          <ExternalLink size={12} /> Buka Aset Konten
+                          <ExternalLink size={12} /> Buka aset konten
                         </a>
                       )}
 
                       {content.notes && (
-                        <div className={`p-2 rounded-lg text-[11px] border leading-relaxed ${isRejected ? "bg-red-50 border-red-100 text-red-700" : "bg-slate-50 border-slate-100 text-slate-500"}`}>
-                          <div className={`flex items-center gap-1 mb-0.5 font-bold uppercase tracking-wider ${isRejected ? "text-red-500" : "text-slate-400"}`}>
-                            {isRejected ? <AlertTriangle size={12} /> : <MoreHorizontal size={12} />}
-                            {isRejected ? "Catatan Penolakan" : "Catatan"}
+                        <div className={cn("mt-2 rounded-lg border p-2.5 text-xs leading-relaxed", isRejected ? "border-red-100 bg-red-50/70 text-red-700" : "border-slate-200/70 bg-slate-50/70 text-slate-600")}>
+                          <div className={cn("mb-1 flex items-center gap-1 text-[11px] font-semibold", isRejected ? "text-red-600" : "text-slate-400")}>
+                            {isRejected ? <AlertTriangle size={12} /> : <StickyNote size={12} />}
+                            {isRejected ? "Catatan penolakan" : "Catatan"}
                           </div>
-                          <div className="max-h-24 overflow-y-auto whitespace-pre-line pr-1 scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">{content.notes}</div>
+                          <div className="max-h-24 overflow-y-auto whitespace-pre-line pr-1">{content.notes}</div>
                         </div>
                       )}
                     </td>
 
-                    <td className="px-6 py-4 align-top">
-                      <div className="flex flex-col gap-2 items-start">
-                        <div className="flex flex-wrap gap-1.5 items-start">
+                    <td data-label="Platform & pilar" className={cn(table.td, "align-top")}>
+                      <div className="flex flex-col items-start gap-2">
+                        <div className="flex flex-wrap items-start gap-1">
                           {platforms.map((plat, idx) => {
                             const pStyle = getPlatformStyle(plat);
                             return (
-                              <span key={idx} className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wide ${pStyle.color}`}>
+                              <Badge key={idx} tone={pStyle.tone}>
                                 {pStyle.icon} {plat}
-                              </span>
+                              </Badge>
                             );
                           })}
                         </div>
-                        <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-1 rounded">
+                        <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
                           <Tag size={12} className="text-slate-400" /> {content.pillar || "Umum"}
                         </span>
                       </div>
                     </td>
 
-                    <td className="px-6 py-4 align-top">
-                      <div className="flex flex-col gap-2 items-start">
+                    <td data-label="Status" className={cn(table.td, "align-top")}>
+                      <div className="flex flex-col items-start gap-2">
                         {isWaitingApproval ? (
-                          <span className="px-2.5 py-1 text-[11px] font-bold text-amber-600 bg-amber-50 border border-amber-200 rounded-md whitespace-nowrap">⏳ Menunggu Founder</span>
+                          <Badge tone="yellow">
+                            <Hourglass size={11} /> Menunggu Founder
+                          </Badge>
                         ) : isAdmin ? (
                           <select
                             value={content.status}
                             onChange={(e) => onStatusChange(content.id, e.target.value)}
-                            className="px-2 py-1 text-xs font-semibold rounded-md border border-gray-200 bg-white hover:bg-gray-50 focus:ring-2 focus:ring-blue-100 outline-none cursor-pointer"
+                            aria-label="Ubah status konten"
+                            className="h-8 cursor-pointer rounded-lg border border-slate-200 bg-surface pl-2.5 pr-7 text-xs font-medium text-slate-700 outline-none transition hover:border-slate-300 focus:border-primary/50 focus:ring-4 focus:ring-primary/10"
                           >
                             {STATUS_OPTIONS.map((opt) => (
                               <option key={opt.id} value={opt.id} disabled={opt.id === "Ide" && content.status !== "Ide"}>
@@ -175,76 +201,70 @@ export default function ContentListTable({ contents, onEdit, onDelete, onStatusC
                         )}
 
                         {isFounder && content.status === "Ide" && (
-                          <div className="flex gap-1.5 mt-1">
+                          <div className="flex gap-1.5">
                             <button
+                              type="button"
                               onClick={() => {
                                 setRejectReason("");
                                 setRejectModalId(content.id);
                               }}
-                              className="flex items-center gap-1 px-2 py-1 bg-red-50 text-red-600 text-[10px] font-bold uppercase rounded border border-red-200 hover:bg-red-100 transition"
-                              title="Tolak Ide"
+                              className="inline-flex h-7 items-center gap-1 rounded-lg border border-red-200 bg-surface px-2 text-xs font-medium text-red-600 transition hover:bg-red-50"
+                              title="Tolak ide"
                             >
-                              <XCircle size={12} /> Tolak
+                              <X size={13} /> Tolak
                             </button>
                             <button
+                              type="button"
                               onClick={() => onStatusChange(content.id, "Drafting")}
-                              className="flex items-center gap-1 px-2 py-1 bg-emerald-50 text-emerald-600 text-[10px] font-bold uppercase rounded border border-emerald-200 hover:bg-emerald-100 transition"
-                              title="Setujui Ide"
+                              className="inline-flex h-7 items-center gap-1 rounded-lg bg-emerald-600 px-2 text-xs font-medium text-white transition hover:bg-emerald-500"
+                              title="Setujui ide"
                             >
-                              <CheckCircle2 size={12} /> Setujui
+                              <Check size={13} /> Setujui
                             </button>
                           </div>
                         )}
                       </div>
                     </td>
 
-                    <td className="px-6 py-4 align-top">
+                    <td data-label="Timeline" className={cn(table.td, "align-top")}>
                       {content.start_date || content.publish_date ? (
-                        <div className="flex flex-col gap-1.5 text-[11px] font-medium text-slate-600">
+                        <dl className="space-y-1 text-xs">
                           {content.start_date && (
-                            <div className="flex items-center gap-1.5 bg-slate-50 px-2 py-1 rounded border border-slate-100 w-max">
-                              <span className="text-slate-400 font-bold uppercase tracking-wider text-[9px]">Mulai:</span>
-                              <span className="text-slate-700">{new Date(content.start_date).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span>
+                            <div className="flex items-center gap-2">
+                              <dt className="w-14 text-slate-400">Mulai</dt>
+                              <dd className="font-medium tabular-nums text-slate-700">{formatDate(content.start_date, SHORT_DATE)}</dd>
                             </div>
                           )}
                           {content.publish_date && (
-                            <div className="flex items-center gap-1.5 bg-emerald-50 px-2 py-1 rounded border border-emerald-100 w-max">
-                              <span className="text-emerald-500 font-bold uppercase tracking-wider text-[9px]">Deadline:</span>
-                              <span className="text-emerald-700 font-bold">{new Date(content.publish_date).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span>
+                            <div className="flex items-center gap-2">
+                              <dt className="w-14 text-slate-400">Deadline</dt>
+                              <dd className="font-semibold tabular-nums text-emerald-700">{formatDate(content.publish_date, SHORT_DATE)}</dd>
                             </div>
                           )}
-                        </div>
+                        </dl>
                       ) : (
-                        <span className="text-[11px] text-gray-400 italic px-2 py-1 bg-gray-50 rounded border border-dashed border-gray-200">Belum dijadwalkan</span>
+                        <span className="text-xs italic text-slate-400">Belum dijadwalkan</span>
                       )}
                     </td>
 
-                    <td className="px-6 py-4 align-top">
-                      <div className="flex flex-wrap gap-1.5">
-                        {content.pics && content.pics.length > 0 ? (
-                          content.pics.map((p, idx) => (
-                            <span key={idx} className="px-2 py-0.5 bg-gray-100 text-gray-600 text-[11px] font-semibold rounded-md border border-gray-200 whitespace-nowrap">
-                              {p.name.split(" ")[0]}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="text-xs text-gray-400 italic">-</span>
-                        )}
-                      </div>
+                    <td data-label="PIC" className={cn(table.td, "align-top", table.wide)}>
+                      {pics.length > 0 ? (
+                        <div className="flex flex-col gap-1.5">
+                          <AvatarStack names={pics.map((p) => p.name)} max={4} />
+                          <span className="text-xs text-slate-500">{pics.map((p) => p.name.split(" ")[0]).join(", ")}</span>
+                        </div>
+                      ) : (
+                        <span className="text-sm text-slate-400">—</span>
+                      )}
                     </td>
 
-                    {isAdmin && (
-                      <td className="px-6 py-4 align-top text-center">
-                        <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button onClick={() => onEdit(content)} className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Edit Konten">
-                            <Edit size={16} />
-                          </button>
-                          <button onClick={() => setDeleteModalId(content.id)} className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition" title="Hapus Konten">
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      </td>
-                    )}
+                    <td className={cn(table.td, "align-top", table.actionsCell, !canEdit && !canDelete && "max-sm:hidden")}>
+                      <div className={table.actions}>
+                        {canEdit && <IconButton icon={Pencil} label="Edit konten" tone="primary" onClick={() => onEdit(content)} />}
+                        {canDelete && <IconButton icon={Trash2} label="Hapus konten" tone="danger" onClick={() => setDeleteModalId(content.id)} />}
+                        {!canEdit && !canDelete && <span className="text-xs text-slate-300">—</span>}
+                      </div>
+                    </td>
                   </tr>
                 );
               })
@@ -253,48 +273,39 @@ export default function ContentListTable({ contents, onEdit, onDelete, onStatusC
         </table>
       </div>
 
-      {/* 🚀 PANGGIL KOMPONEN PAGINATION DENGAN SANGAT ELEGAN */}
+      {/* 🚀 PANGGIL KOMPONEN PAGINATION */}
       <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={contents.length} startIndex={startIndex} endIndex={endIndex} onPageChange={setCurrentPage} />
 
       {/* MODAL PENOLAKAN IDE KONTEN */}
-      {rejectModalId !== null && (
-        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm transition-opacity">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="p-5 border-b border-gray-100 flex items-center gap-3 bg-red-50/50">
-              <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center">
-                <XCircle className="text-red-600" size={18} />
-              </div>
-              <h3 className="text-lg font-bold text-gray-900">Tolak Ide Konten</h3>
-            </div>
-            <div className="p-6">
-              <textarea
-                className="w-full border border-gray-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none resize-none bg-gray-50"
-                rows={4}
-                placeholder="Alasan penolakan..."
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-              />
-            </div>
-            <div className="p-4 bg-gray-50 flex justify-end gap-3 border-t border-gray-100">
-              <button onClick={() => setRejectModalId(null)} className="px-5 py-2 text-sm font-bold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-100 transition">
-                Batal
-              </button>
-              <button
-                onClick={() => {
-                  if (rejectReason.trim() !== "") {
-                    onStatusChange(rejectModalId, "Ditolak", rejectReason);
-                    setRejectModalId(null);
-                  }
-                }}
-                disabled={rejectReason.trim() === ""}
-                className={`px-5 py-2 text-sm font-bold text-white rounded-xl transition ${rejectReason.trim() === "" ? "bg-red-300 cursor-not-allowed" : "bg-red-600 hover:bg-red-700 shadow-md shadow-red-200"}`}
-              >
-                Kirim Penolakan
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        isOpen={rejectModalId !== null}
+        onClose={() => setRejectModalId(null)}
+        icon={XCircle}
+        title="Tolak ide konten"
+        description="Berikan alasan agar tim dapat memahami dan memperbaikinya."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRejectModalId(null)}>
+              Batal
+            </Button>
+            <Button variant="danger" onClick={submitReject} disabled={rejectReason.trim() === ""}>
+              Kirim penolakan
+            </Button>
+          </>
+        }
+      >
+        <Field label="Alasan penolakan" htmlFor="content-list-reject-reason" required>
+          <textarea
+            id="content-list-reject-reason"
+            autoFocus
+            rows={4}
+            className={cn(textareaClass(), "resize-none")}
+            placeholder="Alasan penolakan..."
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+          />
+        </Field>
+      </Modal>
 
       {/* MODAL KONFIRMASI HAPUS KONTEN */}
       <ConfirmModal

@@ -27,5 +27,6 @@ type ContentResponse struct {
 	PublishDate *time.Time           `json:"publish_date"`
 	PICs        []TeamMemberResponse `json:"pics"` 
 	Notes       string               `json:"notes"`
+	CreatedByID *uint                `json:"created_by_id"`
 	CreatedAt   time.Time            `json:"created_at"`
 }

@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { X, Save, Plus, Trash2, Loader2, Users, CalendarDays, FileText } from "lucide-react";
+import { Save, Plus, Trash2, Users, Check, ListTodo } from "lucide-react";
 import toast from "react-hot-toast";
 import { fetchWithAuth } from "@/utils/fetchApi";
 import { Project, TeamMember, MeetingActionItem, MeetingNote } from "@/types";
+import { Avatar, Button, Field, FormSection, IconButton, Modal, cn, inputClass, textareaClass } from "@/components/ui/kit";
 
 interface MeetingModalProps {
   isOpen: boolean;
@@ -65,11 +66,10 @@ export default function MeetingModal({ isOpen, onClose, project, teams, onRefres
     const newItems = [...actionItems];
     const currentPicIds = newItems[index].pic_ids || [];
 
-    if (currentPicIds.includes(teamId)) {
-      newItems[index].pic_ids = currentPicIds.filter((id) => id !== teamId); // Hapus jika sudah ada
-    } else {
-      newItems[index].pic_ids = [...currentPicIds, teamId]; // Tambah jika belum ada
-    }
+    const nextPicIds = currentPicIds.includes(teamId)
+      ? currentPicIds.filter((id) => id !== teamId) // Hapus jika sudah ada
+      : [...currentPicIds, teamId]; // Tambah jika belum ada
+    newItems[index] = { ...newItems[index], pic_ids: nextPicIds };
     setActionItems(newItems);
   };
 
@@ -122,118 +122,101 @@ export default function MeetingModal({ isOpen, onClose, project, teams, onRefres
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full flex flex-col overflow-hidden max-h-[90vh]">
-        <div className="p-5 border-b flex justify-between items-center bg-linear-to-r from-teal-700 to-emerald-700 text-white shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-white/20 rounded-lg">
-              <Users size={24} />
-            </div>
-            <div>
-              <h3 className="font-bold text-lg leading-tight">{editData ? "Edit Jurnal Rapat" : "Buat Jurnal Rapat Baru"}</h3>
-              <p className="text-teal-100 text-xs">{project ? `Proyek: ${project.title}` : "Rapat Internal Jalcode"}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-full transition">
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="p-6 overflow-y-auto bg-gray-50/50 space-y-6">
-          <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
-            <h4 className="font-bold text-gray-800 border-b pb-2 flex items-center gap-2">
-              <FileText size={16} /> 1. Informasi Utama
-            </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Topik Rapat</label>
-                <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className="w-full p-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Tanggal Rapat</label>
-                <div className="relative">
-                  <CalendarDays size={18} className="absolute left-3 top-3 text-gray-400" />
-                  <input
-                    type="date"
-                    value={formData.date}
-                    onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                    className="w-full pl-10 p-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-teal-500 outline-none cursor-pointer"
-                  />
-                </div>
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Hasil Diskusi / Catatan</label>
-              <textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={3} className="w-full p-3 border rounded-lg text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
-            </div>
-          </div>
-
-          {/* ACTION ITEMS */}
-          <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-            <div className="flex justify-between items-center border-b pb-2 mb-4">
-              <h4 className="font-bold text-gray-800 flex items-center gap-2">2. Action Items (Tugas)</h4>
-              <button onClick={handleAddActionItem} className="flex items-center gap-1 text-xs font-bold text-teal-600 bg-teal-50 px-2 py-1.5 rounded hover:bg-teal-100 transition">
-                <Plus size={14} /> Tambah Tugas
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              {actionItems.map((item, index) => (
-                <div key={index} className="flex flex-col gap-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={item.task}
-                      onChange={(e) => handleActionItemChange(index, "task", e.target.value)}
-                      placeholder="Tulis deskripsi tugas..."
-                      className="flex-1 p-2 border rounded text-sm focus:ring-1 focus:ring-teal-500 outline-none"
-                    />
-                    <button onClick={() => handleRemoveActionItem(index)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded transition">
-                      <Trash2 size={18} />
-                    </button>
-                  </div>
-
-                  {/* 🚀 BARU: UI Multi-Select Tags untuk PIC */}
-                  <div>
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Tugaskan Kepada:</span>
-                    <div className="flex flex-wrap gap-1.5 mt-1">
-                      {teams.map((team) => {
-                        const isSelected = item.pic_ids?.includes(team.id);
-                        return (
-                          <button
-                            key={team.id}
-                            type="button"
-                            onClick={() => togglePic(index, team.id)}
-                            className={`px-2.5 py-1 text-[10px] font-bold rounded-full border transition-all ${
-                              isSelected ? "bg-teal-100 text-teal-700 border-teal-300 shadow-sm" : "bg-white text-gray-500 border-gray-200 hover:bg-gray-100"
-                            }`}
-                          >
-                            {team.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              ))}
-              {actionItems.length === 0 && <p className="text-center text-sm text-gray-400 py-4 italic">Belum ada tugas. Klik Tambah Tugas.</p>}
-            </div>
-          </div>
-        </div>
-
-        <div className="p-4 border-t bg-gray-50 flex justify-end gap-3 shrink-0">
-          <button onClick={onClose} className="px-5 py-2 text-sm font-medium text-gray-600 hover:bg-gray-200 rounded-lg transition">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      locked={isSaving}
+      size="xl"
+      icon={Users}
+      title={editData ? "Edit jurnal rapat" : "Buat jurnal rapat"}
+      description={project ? `Proyek: ${project.title}` : "Rapat internal Jalcode"}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isSaving}>
             Batal
-          </button>
-          <button onClick={handleSave} disabled={isSaving} className="px-6 py-2 bg-teal-700 text-white rounded-lg font-bold flex items-center gap-2 hover:bg-teal-800 transition disabled:opacity-50">
-            {isSaving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
-            {editData ? "Perbarui Jurnal" : "Simpan & Bagikan"}
-          </button>
-        </div>
+          </Button>
+          <Button icon={Save} onClick={handleSave} loading={isSaving}>
+            {editData ? "Perbarui jurnal" : "Simpan & bagikan"}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-6">
+        <FormSection title="Informasi rapat">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Topik rapat" htmlFor="meeting-title" required>
+              <input id="meeting-title" type="text" autoFocus value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className={inputClass()} placeholder="Misal: Kickoff sprint 3" />
+            </Field>
+            <Field label="Tanggal rapat" htmlFor="meeting-date" required>
+              <input id="meeting-date" type="date" value={formData.date} onChange={(e) => setFormData({ ...formData, date: e.target.value })} className={cn(inputClass(), "cursor-pointer")} />
+            </Field>
+          </div>
+          <Field label="Hasil diskusi / catatan" htmlFor="meeting-notes">
+            <textarea id="meeting-notes" value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={4} className={textareaClass()} placeholder="Ringkasan poin diskusi dan keputusan rapat…" />
+          </Field>
+        </FormSection>
+
+        {/* ACTION ITEMS */}
+        <FormSection title={`Action items${actionItems.length > 0 ? ` (${actionItems.length})` : ""}`} description="Tugas hasil rapat. Setiap tugas wajib punya minimal 1 PIC.">
+          <div className="space-y-2.5">
+            {actionItems.map((item, index) => (
+              <div key={index} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface text-xs font-semibold text-slate-500 ring-1 ring-slate-200">{index + 1}</span>
+                  <input
+                    type="text"
+                    aria-label={`Tugas ${index + 1}`}
+                    value={item.task}
+                    onChange={(e) => handleActionItemChange(index, "task", e.target.value)}
+                    placeholder="Tulis deskripsi tugas…"
+                    className={cn(inputClass(), "flex-1")}
+                  />
+                  <IconButton icon={Trash2} label="Hapus tugas" tone="danger" onClick={() => handleRemoveActionItem(index)} />
+                </div>
+
+                {/* 🚀 BARU: UI Multi-Select Tags untuk PIC */}
+                <div className="pl-8">
+                  <p className="mb-1.5 text-xs font-medium text-slate-500">Tugaskan kepada</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {teams.map((team) => {
+                      const isSelected = !!item.pic_ids?.includes(team.id);
+                      return (
+                        <button
+                          key={team.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          title={team.role}
+                          onClick={() => togglePic(index, team.id)}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs font-medium transition",
+                            isSelected ? "border-primary bg-primary/[0.07] text-primary" : "border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:bg-slate-50",
+                          )}
+                        >
+                          <Avatar name={team.name} size="xs" />
+                          <span className="max-w-[140px] truncate">{team.name}</span>
+                          {isSelected && <Check size={12} className="-mr-0.5" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {actionItems.length === 0 && (
+              <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center">
+                <ListTodo size={20} className="mb-1.5 text-slate-400" />
+                <p className="text-sm text-slate-500">Belum ada tugas. Klik &ldquo;Tambah tugas&rdquo; untuk menambahkan.</p>
+              </div>
+            )}
+
+            <Button variant="secondary" size="sm" icon={Plus} onClick={handleAddActionItem}>
+              Tambah tugas
+            </Button>
+          </div>
+        </FormSection>
       </div>
-    </div>
+    </Modal>
   );
 }

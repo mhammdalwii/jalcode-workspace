@@ -1,67 +1,76 @@
-import React from "react";
-import { Edit2, Trash2, Tag } from "lucide-react";
+import { useState } from "react";
+import { Pencil, Trash2, Tag } from "lucide-react";
 import { Pricelist } from "@/types";
+import ConfirmModal from "@/components/ui/ConfirmModal";
+import { Badge, EmptyState, IconButton, rupiah, table, cn } from "@/components/ui/kit";
 
 interface PricelistTableProps {
   pricelists: Pricelist[];
   isAdmin: boolean;
   onEdit: (item: Pricelist) => void;
   onDelete: (id: number) => void;
+  /** Offset nomor urut saat tabel dipaginasi. */
+  startIndex?: number;
 }
 
-export default function PricelistTable({ pricelists, isAdmin, onEdit, onDelete }: PricelistTableProps) {
-  const formatRupiah = (num: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(num);
+export default function PricelistTable({ pricelists, isAdmin, onEdit, onDelete, startIndex = 0 }: PricelistTableProps) {
+  const [deleteId, setDeleteId] = useState<number | null>(null);
 
   if (pricelists.length === 0) {
-    return (
-      <div className="p-8 text-center bg-white text-gray-400 flex flex-col items-center justify-center gap-2">
-        <Tag size={40} className="text-gray-300 animate-pulse" />
-        <p className="text-sm font-medium">Belum ada data katalog harga.</p>
-      </div>
-    );
+    return <EmptyState icon={Tag} title="Belum ada katalog harga" description="Belum ada data katalog harga. Item yang ditambahkan akan tampil di sini." />;
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm text-left text-gray-500">
-        <thead className="text-xs text-gray-700 uppercase bg-gray-50 border-b">
-          <tr>
-            <th className="px-6 py-4 w-12 text-center">No</th>
-            <th className="px-6 py-4">Nama Layanan / Paket</th>
-            <th className="px-6 py-4 w-40">Kategori</th>
-            <th className="px-6 py-4">Deskripsi / Spesifikasi</th>
-            <th className="px-6 py-4 text-right w-44">Harga Standar</th>
-            {isAdmin && <th className="px-6 py-4 text-center w-28">Aksi</th>}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-100 bg-white text-gray-800">
-          {pricelists.map((item, idx) => (
-            <tr key={item.id} className="hover:bg-gray-50/80 transition-colors">
-              <td className="px-6 py-4 text-center font-medium text-gray-400">{idx + 1}</td>
-              <td className="px-6 py-4 font-bold text-gray-900">{item.service_name}</td>
-              <td className="px-6 py-4">
-                <span className="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-semibold tracking-wide border border-blue-100">{item.category}</span>
-              </td>
-              <td className="px-6 py-4 text-gray-600 max-w-xs truncate" title={item.description}>
-                {item.description || "-"}
-              </td>
-              <td className="px-6 py-4 text-right font-mono font-bold text-emerald-600 text-base">{formatRupiah(item.price)}</td>
-              {isAdmin && (
-                <td className="px-6 py-4">
-                  <div className="flex items-center justify-center gap-2">
-                    <button onClick={() => onEdit(item)} className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Edit Harga">
-                      <Edit2 size={16} />
-                    </button>
-                    <button onClick={() => onDelete(item.id)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition" title="Hapus">
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </td>
-              )}
+    <>
+      <div className={table.wrap}>
+        <table className={table.root.replace("min-w-[640px]", "min-w-[760px]")}>
+          <thead className={table.thead}>
+            <tr>
+              <th className={`${table.th} w-12 text-center`}>No</th>
+              <th className={table.th}>Nama Layanan / Paket</th>
+              <th className={`${table.th} w-40`}>Kategori</th>
+              <th className={table.th}>Deskripsi / Spesifikasi</th>
+              <th className={`${table.th} w-44 text-right`}>Harga Standar</th>
+              {isAdmin && <th className={`${table.th} w-28 text-right`}>Aksi</th>}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody className={table.tbody}>
+            {pricelists.map((item, idx) => (
+              <tr key={item.id} className={table.tr}>
+                <td className={`${table.td} text-center tabular-nums text-slate-400 max-sm:hidden`}>{startIndex + idx + 1}</td>
+                <td className={cn(table.td, table.wide)}>
+                  <span className="font-medium text-slate-900">{item.service_name}</span>
+                </td>
+                <td data-label="Kategori" className={table.td}>
+                  <Badge tone="blue">{item.category}</Badge>
+                </td>
+                <td data-label="Deskripsi" className={cn(`${table.td} max-w-xs truncate`, table.wide)} title={item.description}>
+                  {item.description || <span className="text-slate-400">-</span>}
+                </td>
+                <td data-label="Harga" className={`${table.td} whitespace-nowrap font-semibold tabular-nums sm:text-right text-slate-900`}>{rupiah(item.price)}</td>
+                {isAdmin && (
+                  <td className={cn(table.td, table.actionsCell)}>
+                    <div className={table.actions}>
+                      <IconButton icon={Pencil} label="Edit harga" tone="primary" onClick={() => onEdit(item)} />
+                      <IconButton icon={Trash2} label="Hapus item" tone="danger" onClick={() => setDeleteId(item.id)} />
+                    </div>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ConfirmModal
+        isOpen={deleteId !== null}
+        title="Hapus item harga?"
+        message="Item ini akan dihapus dari katalog dan tidak bisa dipakai lagi sebagai acuan penawaran."
+        onClose={() => setDeleteId(null)}
+        onConfirm={() => {
+          if (deleteId !== null) onDelete(deleteId);
+          setDeleteId(null);
+        }}
+      />
+    </>
   );
 }

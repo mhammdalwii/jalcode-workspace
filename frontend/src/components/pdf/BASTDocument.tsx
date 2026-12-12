@@ -139,6 +139,7 @@ const BASTDocument = forwardRef<HTMLDivElement, BASTProps>(({ project, clientSig
           </div>
           <div className="text-center w-1/2">
             <p className="mb-2 font-bold">PIHAK KEDUA</p>
+            {/* eslint-disable-next-line @next/next/no-img-element -- tanda tangan berupa data URL untuk dokumen cetak; next/image tidak dibutuhkan */}
             {clientSignature ? <img src={clientSignature} alt="Tanda Tangan Klien" className="h-16 mx-auto mb-1 mix-blend-multiply object-contain" /> : <div className="h-16 mb-1"></div>}
             <p className="font-bold underline">{project.client?.name || "................................"}</p>
             <p className="text-[10px] text-gray-500 uppercase tracking-widest font-sans">Pihak Klien</p>

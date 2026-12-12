@@ -3,11 +3,13 @@ package controllers
 import (
 	"fmt"
 	"jalcode-api/config"
+	"jalcode-api/middleware"
 	"jalcode-api/models"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -26,6 +28,9 @@ import (
 func UploadAttachment(c *gin.Context) {
 	projectIDStr := c.Param("id")
 	projectID, _ := strconv.ParseUint(projectIDStr, 10, 32)
+	if !ensureProjectAccess(c, uint(projectID)) {
+		return
+	}
 
 	// Tangkap file dari request
 	file, err := c.FormFile("file")
@@ -40,8 +45,14 @@ func UploadAttachment(c *gin.Context) {
 		return
 	}
 
-	// Buat nama file 
-	ext := filepath.Ext(file.Filename)
+	// Hanya dokumen/gambar umum. HTML/SVG/script ditolak agar tidak bisa dipakai untuk XSS.
+	if !middleware.IsAllowedUpload(file.Filename) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tipe file tidak diizinkan. Gunakan PDF, gambar, dokumen Office, CSV/TXT, atau ZIP."})
+		return
+	}
+
+	// Buat nama file acak (nama asli hanya disimpan sebagai label)
+	ext := strings.ToLower(filepath.Ext(file.Filename))
 	newFileName := fmt.Sprintf("%d%s", time.Now().UnixNano(), ext)
 	savePath := filepath.Join("uploads", newFileName)
 
@@ -82,6 +93,10 @@ func DeleteAttachment(c *gin.Context) {
 
 	if err := config.DB.First(&attachment, id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "File tidak ditemukan"})
+		return
+	}
+
+	if !ensureProjectAccess(c, attachment.ProjectID) {
 		return
 	}
 

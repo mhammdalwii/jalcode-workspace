@@ -214,6 +214,11 @@ const docTemplate = `{
         },
         "/api/auth/register": {
             "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "description": "Mendaftarkan anggota tim baru ke dalam sistem",
                 "consumes": [
                     "application/json"
@@ -865,6 +870,22 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/invoices/{id}/profit": {
+            "post": {
+                "description": "Menyimpan riwayat pembagian komisi ke tim",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Invoices"
+                ],
+                "summary": "Simpan Profit Sharing",
+                "responses": {}
+            }
+        },
         "/api/mentees": {
             "get": {
                 "security": [
@@ -1009,6 +1030,126 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/pricelists/": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Menambahkan item layanan dan harga standar ke dalam pricelist",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Pricelists"
+                ],
+                "summary": "Tambah katalog harga baru",
+                "parameters": [
+                    {
+                        "description": "Data Pricelist",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.PricelistRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/pricelists/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Memperbarui nominal harga atau detail layanan di pricelist",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Pricelists"
+                ],
+                "summary": "Update katalog harga",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID Pricelist",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Data Update",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.PricelistRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Menghapus item dari pricelist",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Pricelists"
+                ],
+                "summary": "Hapus katalog harga",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID Pricelist",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/api/projects/": {
             "get": {
                 "security": [
@@ -1074,6 +1215,39 @@ const docTemplate = `{
             }
         },
         "/api/projects/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Mendapatkan satu proyek lengkap dengan PIC, klien, tugas, dan lampiran. Dipakai panel detail proyek agar daftar proyek di dashboard tidak perlu membawa tugas \u0026 lampiran.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Projects"
+                ],
+                "summary": "Ambil detail satu proyek",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID Proyek",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
             "put": {
                 "security": [
                     {
@@ -1198,14 +1372,68 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/tasks/": {
+        "/api/projects/{id}/requirement": {
+            "get": {
+                "description": "Mengambil detail Project Brief berdasarkan ID Proyek",
+                "tags": [
+                    "Requirements"
+                ],
+                "summary": "Ambil Analisis Kebutuhan",
+                "responses": {}
+            },
+            "post": {
+                "description": "Menyimpan baru (Create) atau memperbarui (Update) data Project Brief",
+                "tags": [
+                    "Requirements"
+                ],
+                "summary": "Simpan / Perbarui Analisis Kebutuhan",
+                "responses": {}
+            }
+        },
+        "/api/tasks": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Semua tugas beserta proyek, penanggung jawab, dan pemberi tugas. Filter opsional: project_id, assignee_id, status.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Daftar tugas lintas proyek",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID Proyek",
+                        "name": "project_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "ID Penanggung jawab",
+                        "name": "assignee_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "todo | in_progress | review | done",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {}
+            },
             "post": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "Menambahkan to-do list ke dalam proyek tertentu",
+                "description": "Membuat tugas di proyek dan (opsional) menugaskannya ke anggota tim.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1215,7 +1443,7 @@ const docTemplate = `{
                 "tags": [
                     "Tasks"
                 ],
-                "summary": "Tambah tugas baru ke proyek",
+                "summary": "Tambah tugas",
                 "parameters": [
                     {
                         "description": "Data Tugas",
@@ -1227,60 +1455,17 @@ const docTemplate = `{
                         }
                     }
                 ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
+                "responses": {}
             }
         },
         "/api/tasks/{id}": {
-            "delete": {
+            "put": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "Menghapus tugas dari to-do list",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Tasks"
-                ],
-                "summary": "Hapus tugas",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "ID Tugas",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
-            }
-        },
-        "/api/tasks/{id}/status": {
-            "patch": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Mengubah status tugas menjadi selesai (true) atau belum (false)",
+                "description": "Mengubah judul, deskripsi, penanggung jawab, atau tenggat tugas.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1290,17 +1475,80 @@ const docTemplate = `{
                 "tags": [
                     "Tasks"
                 ],
-                "summary": "Update status tugas (Centang)",
+                "summary": "Edit tugas",
                 "parameters": [
                     {
-                        "type": "string",
+                        "type": "integer",
                         "description": "ID Tugas",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "Status Tugas",
+                        "description": "Data Tugas",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.TaskRequest"
+                        }
+                    }
+                ],
+                "responses": {}
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Hapus tugas",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID Tugas",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {}
+            }
+        },
+        "/api/tasks/{id}/status": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Status: todo | in_progress | review | done. \"done\" hanya oleh Admin/pemberi tugas.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Ubah status tugas",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID Tugas",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Status baru",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -1309,15 +1557,7 @@ const docTemplate = `{
                         }
                     }
                 ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
+                "responses": {}
             }
         },
         "/api/teams": {
@@ -1473,7 +1713,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Mereset password anggota tim menjadi default \"jalcode123\" (Hanya Admin)",
+                "description": "Mereset password anggota tim menjadi password sementara acak (Hanya Admin/Founder).\nPassword sementara hanya dikirim sekali di respons ini; sesi lama anggota ikut dikeluarkan.",
                 "produces": [
                     "application/json"
                 ],
@@ -1563,11 +1803,16 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "pic_ids",
+                "pillar",
                 "platform",
+                "priority",
                 "status",
                 "title"
             ],
             "properties": {
+                "asset_url": {
+                    "type": "string"
+                },
                 "notes": {
                     "type": "string"
                 },
@@ -1577,11 +1822,22 @@ const docTemplate = `{
                         "type": "integer"
                     }
                 },
+                "pillar": {
+                    "type": "string"
+                },
                 "platform": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "priority": {
                     "type": "string"
                 },
                 "publish_date": {
-                    "description": "Format: YYYY-MM-DD",
+                    "type": "string"
+                },
+                "start_date": {
                     "type": "string"
                 },
                 "status": {
@@ -1589,6 +1845,29 @@ const docTemplate = `{
                 },
                 "title": {
                     "type": "string"
+                }
+            }
+        },
+        "dto.InvoiceItemRequest": {
+            "type": "object",
+            "required": [
+                "description",
+                "price",
+                "quantity",
+                "total"
+            ],
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "price": {
+                    "type": "number"
+                },
+                "quantity": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "number"
                 }
             }
         },
@@ -1604,12 +1883,17 @@ const docTemplate = `{
                     "type": "number"
                 },
                 "due_date": {
-                    "description": "Format: YYYY-MM-DD",
                     "type": "string"
                 },
                 "issue_date": {
-                    "description": "Format: YYYY-MM-DD",
                     "type": "string"
+                },
+                "items": {
+                    "description": "🚀 ARRAY ITEM DARI FRONTEND",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.InvoiceItemRequest"
+                    }
                 },
                 "notes": {
                     "type": "string"
@@ -1666,6 +1950,28 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.PricelistRequest": {
+            "type": "object",
+            "required": [
+                "category",
+                "price",
+                "service_name"
+            ],
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "price": {
+                    "type": "number"
+                },
+                "service_name": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.ProjectRequest": {
             "type": "object",
             "required": [
@@ -1712,7 +2018,7 @@ const docTemplate = `{
                 },
                 "password": {
                     "type": "string",
-                    "minLength": 6
+                    "minLength": 8
                 },
                 "role": {
                     "type": "string"
@@ -1726,11 +2032,21 @@ const docTemplate = `{
                 "title"
             ],
             "properties": {
+                "assignee_id": {
+                    "type": "integer"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "due_date": {
+                    "type": "string"
+                },
                 "project_id": {
                     "type": "integer"
                 },
                 "title": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 200
                 }
             }
         },
@@ -1739,6 +2055,9 @@ const docTemplate = `{
             "properties": {
                 "is_done": {
                     "type": "boolean"
+                },
+                "status": {
+                    "type": "string"
                 }
             }
         },

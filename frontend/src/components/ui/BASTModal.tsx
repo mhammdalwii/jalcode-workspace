@@ -1,8 +1,9 @@
 import { useState, useRef } from "react";
-import { X, Printer, ShieldCheck } from "lucide-react";
+import { Printer, ShieldCheck, Eye, CheckCircle2, AlertCircle, Package } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import BASTDocument from "@/components/pdf/BASTDocument";
 import { Project } from "@/types";
+import { Button, Field, FormSection, Modal, cn, inputClass } from "@/components/ui/kit";
 
 interface BASTModalProps {
   isOpen: boolean;
@@ -28,48 +29,76 @@ export default function BASTModal({ isOpen, onClose, project, clientSignature }:
   if (!isOpen || !project) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 text-black">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full flex flex-col overflow-hidden">
-        <div className="p-4 border-b flex justify-between items-center bg-emerald-50">
-          <h3 className="font-bold flex items-center gap-2 text-emerald-800">
-            <ShieldCheck /> Serah Terima Aset (BAST)
-          </h3>
-          <button onClick={onClose} className="p-2 hover:bg-emerald-100 rounded-full">
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="p-6 space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[10px] font-bold text-gray-400 uppercase mb-1">Nomor SPK Terkait</label>
-              <input value={bastData.spkNumber} onChange={(e) => setBastData({ ...bastData, spkNumber: e.target.value })} className="w-full border rounded-lg p-2 text-sm" />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-gray-400 uppercase mb-1">Tanggal SPK</label>
-              <input value={bastData.spkDate} onChange={(e) => setBastData({ ...bastData, spkDate: e.target.value })} className="w-full border rounded-lg p-2 text-sm" />
-            </div>
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold text-gray-400 uppercase mb-1">Masa Garansi (Bulan)</label>
-            <input type="number" value={bastData.warrantyMonths} onChange={(e) => setBastData({ ...bastData, warrantyMonths: Number(e.target.value) })} className="w-full border rounded-lg p-2 text-sm" />
-          </div>
-          <p className="text-[10px] text-gray-400 font-bold uppercase italic">* Aset yang diserahkan akan mengikuti standar SOP Jalcode.</p>
-        </div>
-
-        <div className="p-4 border-t bg-gray-50 flex justify-end gap-3">
-          <button onClick={onClose} className="px-4 py-2 text-sm font-medium">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      icon={ShieldCheck}
+      size="2xl"
+      title="Serah terima aset (BAST)"
+      description={`Berita acara serah terima untuk ${project.title}`}
+      bodyClassName="p-0!"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
             Batal
-          </button>
-          <button onClick={handlePrint} className="px-6 py-2 bg-emerald-600 text-white rounded-lg font-bold flex items-center gap-2 hover:bg-emerald-700 transition shadow-lg">
-            <Printer size={18} /> Cetak BAST PDF
-          </button>
+          </Button>
+          <Button icon={Printer} onClick={handlePrint}>
+            Cetak / Simpan PDF
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 lg:h-[calc(88dvh-8.5rem)] lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        {/* FORM */}
+        <div className="space-y-8 px-5 py-5 sm:px-6 lg:overflow-y-auto lg:border-r lg:border-slate-100">
+          <FormSection title="Referensi SPK">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Nomor SPK terkait" htmlFor="bast-spk-number">
+                <input id="bast-spk-number" value={bastData.spkNumber} onChange={(e) => setBastData({ ...bastData, spkNumber: e.target.value })} className={inputClass()} />
+              </Field>
+              <Field label="Tanggal SPK" htmlFor="bast-spk-date">
+                <input id="bast-spk-date" value={bastData.spkDate} onChange={(e) => setBastData({ ...bastData, spkDate: e.target.value })} className={inputClass()} />
+              </Field>
+            </div>
+            <Field label="Masa garansi (bulan)" htmlFor="bast-warranty">
+              <input id="bast-warranty" type="number" value={bastData.warrantyMonths} onChange={(e) => setBastData({ ...bastData, warrantyMonths: Number(e.target.value) })} className={inputClass()} />
+            </Field>
+          </FormSection>
+
+          <FormSection title="Aset yang diserahkan" description="Aset yang diserahkan mengikuti standar SOP Jalcode.">
+            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+              {bastData.assets.map((asset) => (
+                <li key={asset} className="flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700">
+                  <Package size={15} className="shrink-0 text-slate-400" />
+                  {asset}
+                </li>
+              ))}
+            </ul>
+            <div
+              className={cn(
+                "flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium",
+                clientSignature ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700",
+              )}
+            >
+              {clientSignature ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+              {clientSignature ? "Tanda tangan klien sudah tersedia." : "Tanda tangan klien belum dibubuhkan."}
+            </div>
+          </FormSection>
         </div>
 
-        <div className="hidden">
-          <BASTDocument ref={printRef} project={project} clientSignature={clientSignature} bastData={bastData} />
+        {/* PRATINJAU DOKUMEN (juga sumber cetak) */}
+        <div className="flex min-h-0 flex-col bg-slate-100 lg:overflow-hidden">
+          <div className="flex shrink-0 items-center gap-2 border-b border-slate-200/70 px-5 py-2.5 text-xs font-medium text-slate-500 sm:px-6">
+            <Eye size={14} /> Pratinjau dokumen
+            <span className="ml-auto rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200">A4</span>
+          </div>
+          <div className="flex-1 overflow-auto p-4 sm:p-6">
+            <div className="light-scope mx-auto w-fit overflow-hidden rounded-sm bg-surface shadow-lg ring-1 ring-slate-200 [zoom:0.42] sm:[zoom:0.7] lg:[zoom:0.6] xl:[zoom:0.78]">
+              <BASTDocument ref={printRef} project={project} clientSignature={clientSignature} bastData={bastData} />
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

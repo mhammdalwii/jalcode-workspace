@@ -8,13 +8,19 @@ type TaskResponse struct {
 	IsDone    bool   `json:"is_done"`
 }
 
-// TaskRequest mengatur data saat membuat tugas baru
+// TaskRequest dipakai saat membuat & mengedit tugas.
+// due_date format YYYY-MM-DD; kosong = tanpa tenggat. assignee_id null = belum ditugaskan.
 type TaskRequest struct {
-	ProjectID uint   `json:"project_id" binding:"required"`
-	Title     string `json:"title" binding:"required"`
+	ProjectID   uint   `json:"project_id" binding:"required"`
+	Title       string `json:"title" binding:"required,max=200"`
+	Description string `json:"description"`
+	AssigneeID  *uint  `json:"assignee_id"`
+	DueDate     string `json:"due_date"`
 }
 
-// TaskStatusRequest mengatur data saat mencentang tugas (Selesai/Belum)
+// TaskStatusRequest: kirim "status" (todo|in_progress|review|done).
+// "is_done" tetap diterima untuk klien lama (true = done, false = todo).
 type TaskStatusRequest struct {
-	IsDone bool `json:"is_done"`
+	Status string `json:"status"`
+	IsDone *bool  `json:"is_done"`
 }

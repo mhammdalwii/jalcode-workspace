@@ -1,4 +1,5 @@
-import { Briefcase, Users, Building2, GraduationCap, TrendingUp, CheckCircle } from "lucide-react";
+import { ArrowUpRight, Briefcase, Building2, GraduationCap, Users, type LucideIcon } from "lucide-react";
+import type { TabId } from "@/components/dashboard/navigation";
 
 interface StatCardsProps {
   totalProjects: number;
@@ -7,66 +8,46 @@ interface StatCardsProps {
   totalTeams: number;
   totalMentees: number;
   graduatedMentees: number;
+  onNavigate?: (tab: TabId) => void;
 }
 
-export default function StatCards({ totalProjects, activeProjects, totalClients, totalTeams, totalMentees, graduatedMentees }: StatCardsProps) {
+interface Stat {
+  tab: TabId;
+  label: string;
+  value: number;
+  hint: string;
+  icon: LucideIcon;
+  tone: string;
+}
+
+export default function StatCards({ totalProjects, activeProjects, totalClients, totalTeams, totalMentees, graduatedMentees, onNavigate }: StatCardsProps) {
+  const stats: Stat[] = [
+    { tab: "projects", label: "Total Proyek", value: totalProjects, hint: `${activeProjects} sedang berjalan`, icon: Briefcase, tone: "bg-blue-50 text-blue-600" },
+    { tab: "clients", label: "Mitra & Klien", value: totalClients, hint: "Perusahaan terdaftar", icon: Building2, tone: "bg-violet-50 text-violet-600" },
+    { tab: "teams", label: "Anggota Tim", value: totalTeams, hint: "Developer & desainer", icon: Users, tone: "bg-amber-50 text-amber-600" },
+    { tab: "mentees", label: "Mentorship", value: totalMentees, hint: `${graduatedMentees} sudah lulus`, icon: GraduationCap, tone: "bg-emerald-50 text-emerald-600" },
+  ];
+
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-      {/* Kartu 1: Proyek Aktif */}
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4 hover:shadow-md transition-shadow">
-        <div className="p-4 bg-blue-50 text-blue-600 rounded-full">
-          <Briefcase size={28} />
-        </div>
-        <div>
-          <p className="text-sm font-medium text-gray-500">Total Proyek</p>
-          <div className="flex items-end gap-2">
-            <h3 className="text-2xl font-bold text-gray-900">{totalProjects}</h3>
-            <span className="text-xs font-medium text-blue-600 mb-1 flex items-center gap-1">
-              <TrendingUp size={12} /> {activeProjects} Berjalan
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {stats.map(({ tab, label, value, hint, icon: Icon, tone }) => (
+        <button
+          key={tab}
+          type="button"
+          onClick={() => onNavigate?.(tab)}
+          className="group flex flex-col rounded-2xl border border-slate-200/70 bg-surface p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md sm:p-5"
+        >
+          <div className="flex w-full items-center justify-between">
+            <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}>
+              <Icon size={18} />
             </span>
+            <ArrowUpRight size={16} className="text-slate-300 transition group-hover:text-slate-500" />
           </div>
-        </div>
-      </div>
-
-      {/* Kartu 2: Klien Terdaftar */}
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4 hover:shadow-md transition-shadow">
-        <div className="p-4 bg-purple-50 text-purple-600 rounded-full">
-          <Building2 size={28} />
-        </div>
-        <div>
-          <p className="text-sm font-medium text-gray-500">Mitra & Klien</p>
-          <h3 className="text-2xl font-bold text-gray-900">{totalClients}</h3>
-          <p className="text-xs text-gray-400 mt-1">Perusahaan terdaftar</p>
-        </div>
-      </div>
-
-      {/* Kartu 3: Anggota Tim */}
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4 hover:shadow-md transition-shadow">
-        <div className="p-4 bg-orange-50 text-orange-600 rounded-full">
-          <Users size={28} />
-        </div>
-        <div>
-          <p className="text-sm font-medium text-gray-500">Anggota Tim</p>
-          <h3 className="text-2xl font-bold text-gray-900">{totalTeams}</h3>
-          <p className="text-xs text-gray-400 mt-1">Developer & Desainer</p>
-        </div>
-      </div>
-
-      {/* Kartu 4: Peserta Mentorship */}
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4 hover:shadow-md transition-shadow">
-        <div className="p-4 bg-indigo-50 text-indigo-600 rounded-full">
-          <GraduationCap size={28} />
-        </div>
-        <div>
-          <p className="text-sm font-medium text-gray-500">Mentorship</p>
-          <div className="flex items-end gap-2">
-            <h3 className="text-2xl font-bold text-gray-900">{totalMentees}</h3>
-            <span className="text-xs font-medium text-green-600 mb-1 flex items-center gap-1">
-              <CheckCircle size={12} /> {graduatedMentees} Lulus
-            </span>
-          </div>
-        </div>
-      </div>
+          <p className="mt-4 text-sm font-medium text-slate-500">{label}</p>
+          <p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums sm:text-3xl">{value}</p>
+          <p className="mt-1 text-xs text-slate-400">{hint}</p>
+        </button>
+      ))}
     </div>
   );
 }

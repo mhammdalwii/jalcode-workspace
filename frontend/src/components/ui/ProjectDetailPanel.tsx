@@ -1,30 +1,117 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @next/next/no-img-element */
 import { useState, useRef } from "react";
-import { X, CheckCircle2, Circle, Trash2, Plus, Briefcase, Paperclip, FileText, Loader2, Eye, Printer, PenTool, ShieldCheck, ClipboardList } from "lucide-react";
+import { Trash2, Plus, Briefcase, CalendarClock, Pencil, UserRound, Paperclip, FileText, Eye, Printer, PenTool, ShieldCheck, ClipboardList, FolderKanban, Upload, ListChecks, type LucideIcon } from "lucide-react";
 import toast from "react-hot-toast";
-import Cookies from "js-cookie";
+import useSWR, { mutate as globalMutate } from "swr";
 import { useReactToPrint } from "react-to-print";
 
 import { fetchWithAuth } from "@/utils/fetchApi";
-import { Project, Task, Attachment } from "@/types";
+import { Project, Task, Attachment, TaskStatus, TeamMember } from "@/types";
+import TaskStatusSelect from "@/components/ui/TaskStatusSelect";
+import { isTaskDueToday, isTaskOverdue, sortTasks, taskPermissions, taskStatus, tasksKey } from "@/utils/tasks";
 import ConfirmModal from "@/components/ui/ConfirmModal";
-import QuotationModal from "@/components/ui/QuotationModal";
-import SignatureModal from "@/components/ui/SignatureModal";
-import SPKModal from "./SPKModal";
-import BASTModal from "./BASTModal";
-import RequirementModal from "./RequirementModal";
+import { Drawer, Badge, Button, IconButton, EmptyState, Avatar, statusTone, formatDate, cn } from "@/components/ui/kit";
+import dynamic from "next/dynamic";
 
+// Modal dokumen & tanda tangan cukup berat (react-to-print, signature canvas, template PDF),
+// jadi baru dimuat ketika benar-benar dibuka.
+const QuotationModal = dynamic(() => import("@/components/ui/QuotationModal"), { ssr: false });
+const SignatureModal = dynamic(() => import("@/components/ui/SignatureModal"), { ssr: false });
+const SPKModal = dynamic(() => import("./SPKModal"), { ssr: false });
+const BASTModal = dynamic(() => import("./BASTModal"), { ssr: false });
+const RequirementModal = dynamic(() => import("./RequirementModal"), { ssr: false });
+const TaskModal = dynamic(() => import("./TaskModal"), { ssr: false });
+
+
+/** Sama dengan daftar yang diizinkan backend (middleware/security_middleware.go). */
+const ALLOWED_UPLOAD_EXT = [".pdf", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".csv", ".txt", ".zip", ".rar", ".fig"];
 interface ProjectDetailPanelProps {
   isOpen: boolean;
   onClose: () => void;
   project: Project | null;
   onRefresh: () => void;
+  /** Admin/Founder: akses penuh termasuk dokumen klien (quotation, SPK, BAST). */
+  isAdmin?: boolean;
+  /** Untuk Member: hanya bisa mengubah task & lampiran jika ditugaskan di proyek ini. */
+  currentUserId?: number | null;
+  /** Daftar anggota untuk memilih penanggung jawab tugas. */
+  teams?: TeamMember[];
 }
 
-export default function ProjectDetailPanel({ isOpen, onClose, project, onRefresh }: ProjectDetailPanelProps) {
-  const [newTaskTitle, setNewTaskTitle] = useState("");
-  const [isLoadingTask, setIsLoadingTask] = useState(false);
+function SectionTitle({ icon: Icon, title, meta, action }: { icon: LucideIcon; title: string; meta?: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-2">
+        <Icon size={16} className="text-slate-400" />
+        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+        {meta}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function DocAction({ icon: Icon, title, description, tone, onClick }: { icon: LucideIcon; title: string; description: string; tone: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex items-start gap-3 rounded-xl border border-slate-200/70 bg-surface p-3 text-left shadow-sm transition hover:-translate-y-px hover:border-slate-300 hover:shadow-md active:scale-[0.99]"
+    >
+      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", tone)}>
+        <Icon size={17} />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold text-slate-800 group-hover:text-slate-900">{title}</span>
+        <span className="mt-0.5 block text-xs leading-snug text-slate-500">{description}</span>
+      </span>
+    </button>
+  );
+}
+
+function ListSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className="space-y-2 p-2" aria-busy="true" aria-label="Memuat">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="h-9 animate-pulse rounded-lg bg-slate-100" />
+      ))}
+    </div>
+  );
+}
+
+const detailFetcher = async (url: string) => {
+  const res = await fetchWithAuth(url);
+  if (!res.ok) throw new Error("Gagal memuat detail proyek");
+  return res.json();
+};
+
+export default function ProjectDetailPanel({ isOpen, onClose, project: baseProject, onRefresh: refreshDashboard, isAdmin = false, currentUserId = null, teams = [] }: ProjectDetailPanelProps) {
+  // Tugas & lampiran tidak lagi ikut di payload dashboard; diambil di sini hanya saat panel dibuka.
+  const detailKey = isOpen && baseProject ? `${process.env.NEXT_PUBLIC_API_URL}/api/projects/${baseProject.id}` : null;
+  const {
+    data: detailRes,
+    mutate: mutateDetail,
+    isLoading: isDetailLoading,
+  } = useSWR<{ data: Pick<Project, "tasks" | "attachments"> }>(detailKey, detailFetcher, {
+    revalidateOnFocus: false,
+    onError: () => toast.error("Gagal memuat tugas & lampiran proyek"),
+  });
+
+  // Data utama (judul, status, tim) tetap dari dashboard agar selalu sinkron; tugas & lampiran dari detail
+  const project: Project | null = baseProject ? { ...baseProject, tasks: detailRes?.data?.tasks ?? [], attachments: detailRes?.data?.attachments ?? [] } : null;
+
+  const onRefresh = () => {
+    void mutateDetail();
+    refreshDashboard();
+  };
+
+  // Daftar tugas lintas proyek (menu Tugas) ikut diperbarui setelah perubahan di panel ini
+  const refreshTasks = () => {
+    void mutateDetail();
+    void globalMutate(tasksKey());
+  };
+
+  const [taskModal, setTaskModal] = useState<{ open: boolean; task: Task | null }>({ open: false, task: null });
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const spkPrintRef = useRef<HTMLDivElement>(null);
@@ -35,6 +122,7 @@ export default function ProjectDetailPanel({ isOpen, onClose, project, onRefresh
   const [isBASTModalOpen, setIsBASTModalOpen] = useState(false);
   const [isRequirementModalOpen, setIsRequirementModalOpen] = useState(false);
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const handlePrintSPK = useReactToPrint({
     contentRef: spkPrintRef,
     documentTitle: `SPK_${project?.title?.replace(/\s+/g, "_")}`,
@@ -50,40 +138,30 @@ export default function ProjectDetailPanel({ isOpen, onClose, project, onRefresh
 
   if (!isOpen || !project) return null;
 
-  // --- FUNGSI TASK (TO-DO LIST) ---
-  const handleAddTask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTaskTitle.trim()) return;
-
-    setIsLoadingTask(true);
+  // --- FUNGSI TUGAS ---
+  const changeTaskStatus = async (task: Task, status: TaskStatus) => {
+    // Update optimistis: status langsung berubah tanpa menunggu server
+    void mutateDetail(
+      (current) =>
+        current
+          ? { ...current, data: { ...current.data, tasks: (current.data.tasks ?? []).map((t) => (t.id === task.id ? { ...t, status, is_done: status === "done" } : t)) } }
+          : current,
+      { revalidate: false },
+    );
     try {
-      const res = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/tasks/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ project_id: project.id, title: newTaskTitle }),
-      });
-
-      if (!res.ok) throw new Error("Gagal menambah tugas");
-
-      setNewTaskTitle("");
-      onRefresh();
-    } catch (err: any) {
-      toast.error(err.message);
-    } finally {
-      setIsLoadingTask(false);
-    }
-  };
-
-  const handleToggleStatus = async (task: Task) => {
-    try {
-      await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/tasks/${task.id}/status`, {
+      const res = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/tasks/${task.id}/status`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ is_done: !task.is_done }),
+        body: JSON.stringify({ status }),
       });
-      onRefresh();
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Gagal mengubah status tugas");
+      }
+      if (status === "review") toast.success("Ditandai perlu dicek. Pemberi tugas akan mengonfirmasi.");
     } catch (err) {
-      toast.error("Gagal mengubah status tugas");
+      toast.error(err instanceof Error ? err.message : "Gagal mengubah status tugas");
+    } finally {
+      refreshTasks();
     }
   };
 
@@ -93,6 +171,12 @@ export default function ProjectDetailPanel({ isOpen, onClose, project, onRefresh
     if (!file) return;
 
     // VALIDASI LAPIS 1 (Maksimal 5 MB)
+    const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+    if (!ALLOWED_UPLOAD_EXT.includes(ext)) {
+      toast.error("Tipe file tidak diizinkan. Gunakan PDF, gambar, dokumen Office, CSV/TXT, atau ZIP.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
     const MAX_FILE_SIZE = 5 * 1024 * 1024;
     if (file.size > MAX_FILE_SIZE) {
       toast.error("Ukuran file terlalu besar! Maksimal 5 MB.");
@@ -106,12 +190,8 @@ export default function ProjectDetailPanel({ isOpen, onClose, project, onRefresh
     formData.append("file", file);
 
     try {
-      const token = Cookies.get("token");
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/projects/${project.id}/attachments`, {
+      const res = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/projects/${project.id}/attachments`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
         body: formData,
       });
 
@@ -122,8 +202,8 @@ export default function ProjectDetailPanel({ isOpen, onClose, project, onRefresh
 
       toast.success("File berhasil dilampirkan!");
       onRefresh();
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengunggah file");
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -137,15 +217,20 @@ export default function ProjectDetailPanel({ isOpen, onClose, project, onRefresh
     setIsDeleting(true);
     try {
       if (deleteModal.type === "task") {
-        await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/tasks/${deleteModal.id}`, { method: "DELETE" });
+        const res = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/tasks/${deleteModal.id}`, { method: "DELETE" });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Gagal menghapus tugas");
+        }
         toast.success("Tugas berhasil dihapus");
+        void globalMutate(tasksKey());
       } else if (deleteModal.type === "attachment") {
         await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/attachments/${deleteModal.id}`, { method: "DELETE" });
         toast.success("Lampiran berhasil dihapus");
       }
       onRefresh();
     } catch (err) {
-      toast.error(`Gagal menghapus ${deleteModal.type === "task" ? "tugas" : "lampiran"}`);
+      toast.error(err instanceof Error ? err.message : `Gagal menghapus ${deleteModal.type === "task" ? "tugas" : "lampiran"}`);
     } finally {
       setIsDeleting(false);
       setDeleteModal({ isOpen: false, type: null, id: null }); // Tutup modal
@@ -154,156 +239,231 @@ export default function ProjectDetailPanel({ isOpen, onClose, project, onRefresh
 
   // --- KALKULASI PROGRES ---
   const totalTasks = project.tasks?.length || 0;
-  const completedTasks = project.tasks?.filter((t) => t.is_done).length || 0;
+  const completedTasks = project.tasks?.filter((t) => taskStatus(t) === "done").length || 0;
   const progressPercent = totalTasks === 0 ? 0 : Math.round((completedTasks / totalTasks) * 100);
+  const reviewCount = project.tasks?.filter((t) => taskStatus(t) === "review").length || 0;
+
+  // Member hanya bisa mengubah proyek yang ia tangani (backend juga memeriksa)
+  const isProjectMember = !!project.team_members?.some((m) => m.id === currentUserId);
+  const canEdit = isAdmin || isProjectMember;
+
+  const allDocActions: { icon: LucideIcon; title: string; description: string; tone: string; onClick: () => void; adminOnly?: boolean }[] = [
+    { icon: ClipboardList, title: "Analisis Kebutuhan", description: "Dokumen requirement proyek", tone: "bg-violet-50 text-violet-600", onClick: () => setIsRequirementModalOpen(true) },
+    { icon: FileText, title: "Buat Quotation", description: "Penawaran harga untuk klien", tone: "bg-primary/[0.07] text-primary", onClick: () => setIsQuotationModalOpen(true), adminOnly: true },
+    { icon: Printer, title: "Cetak SPK", description: "Surat perintah kerja", tone: "bg-slate-100 text-slate-700", onClick: () => setIsSPKModalOpen(true), adminOnly: true },
+    { icon: ShieldCheck, title: "Serah Terima (BAST)", description: "Berita acara serah terima", tone: "bg-amber-50 text-amber-600", onClick: () => setIsBASTModalOpen(true), adminOnly: true },
+    { icon: PenTool, title: "TTD Klien", description: clientSignature ? "Tanda tangan tersimpan" : "Ambil tanda tangan klien", tone: "bg-emerald-50 text-emerald-600", onClick: () => setIsSignatureModalOpen(true), adminOnly: true },
+  ];
+  const docActions = allDocActions.filter((a) => !a.adminOnly || isAdmin);
 
   return (
     <>
-      {/* BACKGROUND GELAP PANEL */}
-      <div className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 transition-opacity" onClick={onClose} />
-
-      {/* PANEL UTAMA */}
-      <div className="fixed inset-y-0 right-0 w-full md:w-112.5 bg-white shadow-2xl z-50 flex flex-col transform transition-transform duration-300 translate-x-0">
-        {/* HEADER PANEL */}
-        <div className="p-6 border-b border-gray-100 flex justify-between items-start bg-gray-50/50">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-100 rounded">{project.category}</span>
-              <span className="text-xs font-medium text-gray-500">• {project.status}</span>
-            </div>
-            <h2 className="text-xl font-bold text-gray-900 leading-tight">{project.title}</h2>
-            <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
-              <Briefcase size={14} /> {project.client?.company || "Proyek Internal"}
-            </p>
-
-            {/* KUMPULAN TOMBOL GENERATE DOKUMEN */}
-            <div className="flex flex-wrap gap-2 mt-4">
-              <button onClick={() => setIsRequirementModalOpen(true)} className="flex items-center gap-2 px-3 py-1.5 bg-purple-600 text-white text-xs font-medium rounded hover:bg-purple-700 transition shadow-sm">
-                <ClipboardList size={14} /> Analisis Kebutuhan
-              </button>
-              <button onClick={() => setIsQuotationModalOpen(true)} className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700 transition shadow-sm">
-                <FileText size={14} /> Buat Quotation
-              </button>
-              <button onClick={() => setIsSPKModalOpen(true)} className="flex items-center gap-2 px-3 py-1.5 bg-gray-900 text-white text-xs font-medium rounded hover:bg-gray-800 transition shadow-sm">
-                <Printer size={14} /> Cetak SPK
-              </button>
-              <button onClick={() => setIsBASTModalOpen(true)} className="flex items-center gap-2 px-3 py-1.5 bg-orange-500 text-white text-xs font-medium rounded hover:bg-orange-600 transition shadow-sm">
-                <ShieldCheck size={14} /> Serah Terima (BAST)
-              </button>
-              <button onClick={() => setIsSignatureModalOpen(true)} className="flex items-center gap-2 px-3 py-1.5 bg-emerald-600 text-white text-xs font-medium rounded hover:bg-emerald-700 transition shadow-sm">
-                <PenTool size={14} /> TTD Klien
-              </button>
-            </div>
+      <Drawer
+        isOpen={isOpen}
+        onClose={onClose}
+        width="xl"
+        // Kunci Esc/klik latar selama ada modal anak terbuka agar panel tidak ikut tertutup.
+        locked={deleteModal.isOpen || taskModal.open || isQuotationModalOpen || isRequirementModalOpen || isSignatureModalOpen || isSPKModalOpen || isBASTModalOpen}
+        icon={FolderKanban}
+        title={project.title}
+        description={
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            {project.status && (
+              <Badge tone={statusTone(project.status)} dot>
+                {project.status}
+              </Badge>
+            )}
+            {project.category && <Badge tone="indigo">{project.category}</Badge>}
+            <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+              <Briefcase size={13} className="text-slate-400" />
+              {project.client?.company || "Proyek Internal"}
+            </span>
           </div>
-          <button onClick={onClose} className="p-2 text-gray-400 hover:text-gray-700 bg-white rounded-full shadow-sm">
-            <X size={20} />
-          </button>
-        </div>
+        }
+        bodyClassName="space-y-8 bg-slate-50/40"
+      >
+        {/* --- BAGIAN 1: DOKUMEN --- */}
+        <section>
+          <SectionTitle icon={FileText} title="Dokumen" />
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {docActions.map((a) => (
+              <DocAction key={a.title} {...a} />
+            ))}
+          </div>
+        </section>
 
-        {/* AREA KONTEN (SCROLLABLE) */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-8">
-          {/* --- BAGIAN 1: TO-DO LIST --- */}
-          <div>
-            <div className="flex justify-between items-center mb-2">
-              <h3 className="font-semibold text-gray-800">Daftar Pekerjaan (To-Do)</h3>
-              <span className="text-xs font-medium text-blue-600">{progressPercent}% Selesai</span>
+        {/* --- BAGIAN 2: TUGAS --- */}
+        <section>
+          <SectionTitle
+            icon={ListChecks}
+            title="Tugas"
+            meta={
+              <span className="text-xs font-medium text-slate-500">
+                {completedTasks}/{totalTasks} selesai
+                {reviewCount > 0 && <span className="ml-1.5 font-semibold text-amber-600">· {reviewCount} perlu dicek</span>}
+              </span>
+            }
+            action={
+              canEdit ? (
+                <Button variant="secondary" size="sm" icon={Plus} onClick={() => setTaskModal({ open: true, task: null })}>
+                  Tugas baru
+                </Button>
+              ) : undefined
+            }
+          />
+
+          <div className="rounded-2xl border border-slate-200/70 bg-surface p-4 shadow-sm">
+            <div className="mb-3 flex items-center gap-3">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                <div className={cn("h-full rounded-full transition-all duration-500", progressPercent === 100 ? "bg-emerald-500" : "bg-primary")} style={{ width: `${progressPercent}%` }} />
+              </div>
+              <span className="text-xs font-semibold tabular-nums text-slate-600">{progressPercent}%</span>
             </div>
 
-            <div className="w-full bg-gray-100 rounded-full h-2 mb-4">
-              <div className="bg-blue-600 h-2 rounded-full transition-all duration-500" style={{ width: `${progressPercent}%` }} />
-            </div>
+            {!canEdit && <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">Hanya tim proyek dan Admin yang dapat menambah tugas. Tugas yang ditugaskan ke kamu tetap bisa kamu perbarui statusnya.</p>}
 
-            <form onSubmit={handleAddTask} className="flex gap-2 mb-4">
-              <input
-                type="text"
-                value={newTaskTitle}
-                onChange={(e) => setNewTaskTitle(e.target.value)}
-                placeholder="Tugas baru..."
-                className="flex-1 px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-200"
+            {isDetailLoading ? (
+              <ListSkeleton rows={3} />
+            ) : project.tasks && project.tasks.length > 0 ? (
+              <ul className="-mx-1 divide-y divide-slate-100">
+                {sortTasks(project.tasks).map((task) => {
+                  const status = taskStatus(task);
+                  const perms = taskPermissions(task, { isAdmin, currentUserId, isProjectMember });
+                  const overdue = isTaskOverdue(task);
+                  const dueToday = isTaskDueToday(task);
+                  return (
+                    <li key={task.id} className="group flex flex-col gap-2 px-1 py-3 sm:flex-row sm:items-start sm:gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className={cn("text-sm font-medium", status === "done" ? "text-slate-400 line-through" : "text-slate-800")}>{task.title}</p>
+                        {task.description && <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-slate-500">{task.description}</p>}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                          <span className="inline-flex items-center gap-1.5">
+                            {task.assignee ? (
+                              <>
+                                <Avatar name={task.assignee.name} size="xs" />
+                                <span className={cn(task.assignee_id === currentUserId && "font-semibold text-slate-700")}>{task.assignee_id === currentUserId ? "Kamu" : task.assignee.name}</span>
+                              </>
+                            ) : (
+                              <>
+                                <UserRound size={13} className="text-slate-400" /> Belum ditugaskan
+                              </>
+                            )}
+                          </span>
+                          {task.due_date && (
+                            <span className={cn("inline-flex items-center gap-1", overdue ? "font-semibold text-red-600" : dueToday ? "font-semibold text-amber-600" : "")}>
+                              <CalendarClock size={13} />
+                              {overdue ? "Terlambat · " : dueToday ? "Hari ini · " : ""}
+                              {formatDate(task.due_date, { day: "numeric", month: "short" })}
+                            </span>
+                          )}
+                          {task.created_by && <span className="text-slate-400">dari {task.created_by_id === currentUserId ? "kamu" : task.created_by.name}</span>}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 sm:pt-0.5">
+                        <TaskStatusSelect
+                          id={`panel-task-${task.id}`}
+                          value={status}
+                          taskTitle={task.title}
+                          canUpdate={perms.canUpdateStatus}
+                          canConfirm={perms.canConfirm}
+                          onChange={(next) => changeTaskStatus(task, next)}
+                        />
+                        {perms.canManage && (
+                          <div className="flex opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                            <IconButton icon={Pencil} label="Edit tugas" tone="primary" size={14} onClick={() => setTaskModal({ open: true, task })} />
+                            <IconButton icon={Trash2} label="Hapus tugas" tone="danger" size={14} onClick={() => setDeleteModal({ isOpen: true, type: "task", id: task.id })} />
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyState
+                icon={ListChecks}
+                title="Belum ada tugas"
+                description={canEdit ? "Buat tugas, tugaskan ke anggota tim, lalu pantau progresnya di sini." : "Tugas proyek akan tampil di sini."}
+                className="py-8"
+                action={
+                  canEdit ? (
+                    <Button size="sm" icon={Plus} onClick={() => setTaskModal({ open: true, task: null })}>
+                      Tugas baru
+                    </Button>
+                  ) : undefined
+                }
               />
-              <button type="submit" disabled={isLoadingTask || !newTaskTitle} className="px-3 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50">
-                <Plus size={18} />
-              </button>
-            </form>
-
-            <div className="space-y-2">
-              {project.tasks?.map((task) => (
-                <div key={task.id} className="group flex items-center justify-between p-3 border border-gray-100 rounded-lg hover:bg-gray-50 transition-colors">
-                  <div className="flex items-center gap-3 flex-1 cursor-pointer" onClick={() => handleToggleStatus(task)}>
-                    {task.is_done ? <CheckCircle2 size={18} className="text-green-500 shrink-0" /> : <Circle size={18} className="text-gray-300 shrink-0" />}
-                    <span className={`text-sm ${task.is_done ? "line-through text-gray-400" : "text-gray-700"}`}>{task.title}</span>
-                  </div>
-                  {/* TOMBOL HAPUS TUGAS */}
-                  <button onClick={() => setDeleteModal({ isOpen: true, type: "task", id: task.id })} className="opacity-0 group-hover:opacity-100 p-1 text-red-400 hover:text-red-600 transition-opacity">
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              ))}
-
-              {(!project.tasks || project.tasks.length === 0) && <p className="text-center text-sm text-gray-400 py-4 border-2 border-dashed rounded-lg">Belum ada tugas.</p>}
-            </div>
+            )}
           </div>
+        </section>
 
-          {/* --- BAGIAN 2: LAMPIRAN FILE --- */}
-          <div>
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="font-semibold text-gray-800">Lampiran & Dokumen</h3>
+        {/* --- BAGIAN 3: LAMPIRAN FILE --- */}
+        <section>
+          <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept={ALLOWED_UPLOAD_EXT.join(",")} className="hidden" />
+          <SectionTitle
+            icon={Paperclip}
+            title="Lampiran"
+            meta={project.attachments && project.attachments.length > 0 ? <span className="text-xs font-medium text-slate-500">{project.attachments.length} file</span> : undefined}
+            action={
+              canEdit ? (
+                <Button variant="secondary" size="sm" icon={Upload} loading={isUploading} onClick={() => fileInputRef.current?.click()}>
+                  {isUploading ? "Mengunggah…" : "Upload File"}
+                </Button>
+              ) : undefined
+            }
+          />
 
-              <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" />
-              <button onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="flex items-center gap-1 text-sm text-blue-600 font-medium hover:text-blue-800 disabled:opacity-50">
-                {isUploading ? <Loader2 size={16} className="animate-spin" /> : <Paperclip size={16} />}
-                {isUploading ? "Mengunggah..." : "Upload File"}
-              </button>
-            </div>
+          <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-surface shadow-sm">
+            {isDetailLoading ? (
+              <ListSkeleton rows={2} />
+            ) : project.attachments && project.attachments.length > 0 ? (
+              <ul className="divide-y divide-slate-100">
+                {project.attachments.map((file: Attachment) => {
+                  const isImage = file.file_type.match(/\.(jpeg|jpg|gif|png|webp)$/i);
 
-            <div className="grid grid-cols-1 gap-3">
-              {project.attachments?.map((file: Attachment) => {
-                const isImage = file.file_type.match(/\.(jpeg|jpg|gif|png|webp)$/i);
-
-                return (
-                  <div key={file.id} className="flex items-center justify-between p-3 border border-gray-100 rounded-lg hover:shadow-sm transition-all group bg-white">
-                    <div className="flex items-center gap-3 overflow-hidden">
+                  return (
+                    <li key={file.id} className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50/70">
                       {isImage ? (
-                        <a href={file.file_url} target="_blank" rel="noopener noreferrer" className="shrink-0 block" title="Lihat Gambar Penuh">
-                          <img src={file.file_url} alt={file.file_name} className="w-10 h-10 object-cover rounded-md border border-gray-200 hover:opacity-80 transition" />
+                        <a href={file.file_url} target="_blank" rel="noopener noreferrer" className="block shrink-0" title="Lihat Gambar Penuh">
+                          <img src={file.file_url} alt={file.file_name} className="h-10 w-10 rounded-lg border border-slate-200 object-cover transition hover:opacity-80" />
                         </a>
                       ) : (
-                        <div className="p-2 rounded-lg bg-blue-50 text-blue-600 shrink-0">
-                          <FileText size={20} />
-                        </div>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/[0.07] text-primary">
+                          <FileText size={18} />
+                        </span>
                       )}
 
-                      <div className="truncate">
-                        <p className="text-sm font-medium text-gray-800 truncate" title={file.file_name}>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-slate-800" title={file.file_name}>
                           {file.file_name}
                         </p>
-                        <p className="text-xs text-gray-400">{file.file_type.toUpperCase().replace(".", "")}</p>
+                        <p className="text-xs uppercase text-slate-400">{file.file_type.replace(".", "")}</p>
                       </div>
-                    </div>
 
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <a href={file.file_url} target="_blank" rel="noopener noreferrer" className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors" title={isImage ? "Lihat Penuh" : "Baca Dokumen"}>
-                        <Eye size={16} />
-                      </a>
-                      {/* TOMBOL HAPUS LAMPIRAN */}
-                      <button onClick={() => setDeleteModal({ isOpen: true, type: "attachment", id: file.id })} className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors" title="Hapus">
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {(!project.attachments || project.attachments.length === 0) && (
-                <div className="text-center py-6 border-2 border-dashed border-gray-200 rounded-lg bg-gray-50/50">
-                  <Paperclip size={24} className="mx-auto text-gray-300 mb-2" />
-                  <p className="text-sm text-gray-500">Belum ada file yang diunggah.</p>
-                </div>
-              )}
-            </div>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <a
+                          href={file.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={isImage ? "Lihat Penuh" : "Baca Dokumen"}
+                          title={isImage ? "Lihat Penuh" : "Baca Dokumen"}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-primary/[0.07] hover:text-primary"
+                        >
+                          <Eye size={16} />
+                        </a>
+                        {/* TOMBOL HAPUS LAMPIRAN */}
+                        {canEdit && <IconButton icon={Trash2} label="Hapus lampiran" tone="danger" onClick={() => setDeleteModal({ isOpen: true, type: "attachment", id: file.id })} />}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyState icon={Paperclip} title="Belum ada lampiran" description="Unggah dokumen atau gambar pendukung (maks. 5 MB)." className="py-10" />
+            )}
           </div>
-        </div>
-      </div>
+        </section>
+      </Drawer>
 
       {/* MODAL KONFIRMASI & QUOTATION */}
       <ConfirmModal
@@ -315,11 +475,21 @@ export default function ProjectDetailPanel({ isOpen, onClose, project, onRefresh
         onConfirm={executeDelete}
       />
 
-      <QuotationModal isOpen={isQuotationModalOpen} onClose={() => setIsQuotationModalOpen(false)} project={project} />
-      <RequirementModal isOpen={isRequirementModalOpen} onClose={() => setIsRequirementModalOpen(false)} project={project} onRefresh={onRefresh} />
-      <SignatureModal isOpen={isSignatureModalOpen} onClose={() => setIsSignatureModalOpen(false)} onSave={(base64) => setClientSignature(base64)} clientName={project.client?.name} />
-      <SPKModal isOpen={isSPKModalOpen} onClose={() => setIsSPKModalOpen(false)} project={project} clientSignature={clientSignature} />
-      <BASTModal isOpen={isBASTModalOpen} onClose={() => setIsBASTModalOpen(false)} project={project} clientSignature={clientSignature} />
+      {isQuotationModalOpen && <QuotationModal isOpen onClose={() => setIsQuotationModalOpen(false)} project={project} />}
+      {taskModal.open && (
+        <TaskModal
+          isOpen
+          onClose={() => setTaskModal({ open: false, task: null })}
+          onSaved={refreshTasks}
+          task={taskModal.task}
+          fixedProject={project}
+          teams={teams}
+        />
+      )}
+      {isRequirementModalOpen && <RequirementModal isOpen onClose={() => setIsRequirementModalOpen(false)} project={project} onRefresh={onRefresh} />}
+      {isSignatureModalOpen && <SignatureModal isOpen onClose={() => setIsSignatureModalOpen(false)} onSave={(base64) => setClientSignature(base64)} clientName={project.client?.name} />}
+      {isSPKModalOpen && <SPKModal isOpen onClose={() => setIsSPKModalOpen(false)} project={project} clientSignature={clientSignature} />}
+      {isBASTModalOpen && <BASTModal isOpen onClose={() => setIsBASTModalOpen(false)} project={project} clientSignature={clientSignature} />}
     </>
   );
 }

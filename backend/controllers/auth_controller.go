@@ -3,6 +3,7 @@ package controllers
 import (
 	"jalcode-api/config"
 	"jalcode-api/dto"
+	"jalcode-api/middleware"
 	"jalcode-api/models"
 	"net/http"
 	"os"
@@ -29,6 +30,7 @@ func generateTokens(user models.TeamMember) (string, string, error) {
 	// Buat Refresh Token (Umur Panjang: 7 Hari)
 	refreshToken := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"id":  user.ID,
+		"ver": user.TokenVersion, // refresh token hangus saat password/role berubah
 		"exp": time.Now().Add(time.Hour * 24 * 7).Unix(),
 	})
 	// Menggunakan Secret khusus untuk Refresh Token
@@ -47,7 +49,9 @@ func generateTokens(user models.TeamMember) (string, string, error) {
 // @Produce json
 // @Param body body dto.RegisterRequest true "Data Registrasi"
 // @Success 200 {object} map[string]interface{}
+// @Security BearerAuth
 // @Router /api/auth/register [post]
+// Hanya Founder (lihat auth_routes.go). Pendaftaran publik ditutup.
 func Register(c *gin.Context) {
 	var req dto.RegisterRequest
 
@@ -70,7 +74,7 @@ func Register(c *gin.Context) {
 	}
 
 	if err := config.DB.Create(&user).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mendaftarkan user"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal mendaftarkan user (email mungkin sudah dipakai)"})
 		return
 	}
 
@@ -145,7 +149,7 @@ func RefreshToken(c *gin.Context) {
 	// Validasi Refresh Token
 	token, err := jwt.Parse(input.RefreshToken, func(token *jwt.Token) (interface{}, error) {
 		return []byte(os.Getenv("JWT_REFRESH_SECRET")), nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 
 	if err != nil || !token.Valid {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Refresh token tidak valid atau kedaluwarsa"})
@@ -154,12 +158,23 @@ func RefreshToken(c *gin.Context) {
 
 	// Ekstrak ID
 	claims, _ := token.Claims.(jwt.MapClaims)
-	userID := claims["id"]
+	userID, ok := claims["id"].(float64)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Refresh token tidak valid"})
+		return
+	}
 
 	// Cek database untuk melihat apakah user masih ada dan ambil Role terbarunya
 	var user models.TeamMember
-	if err := config.DB.First(&user, userID).Error; err != nil {
+	if err := config.DB.First(&user, uint(userID)).Error; err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User tidak ditemukan di sistem"})
+		return
+	}
+
+	// Token lama (sebelum password direset/diubah) ditolak. Token tanpa "ver" = versi 0.
+	tokenVersion, _ := claims["ver"].(float64)
+	if int(tokenVersion) != user.TokenVersion {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi sudah tidak berlaku, silakan login kembali"})
 		return
 	}
 
@@ -184,18 +199,10 @@ func RefreshToken(c *gin.Context) {
 // @Security BearerAuth
 // @Router /api/auth/update-password [put]
 func UpdatePassword(c *gin.Context) {
-	userIDObj, exists := c.Get("id")
-	if !exists {
+	userID := middleware.CurrentUserID(c)
+	if userID == 0 {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Anda belum login"})
 		return
-	}
-
-	var userID uint
-	switch v := userIDObj.(type) {
-	case float64:
-		userID = uint(v)
-	case uint:
-		userID = v
 	}
 
 	var req struct {
@@ -226,8 +233,24 @@ err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.CurrentPa
 		return
 	}
 
+	// Naikkan versi token: sesi di perangkat lain otomatis keluar saat refresh berikutnya.
 	user.Password = string(hashedPassword)
-	config.DB.Save(&user)
+	user.TokenVersion++
+	if err := config.DB.Save(&user).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan password baru"})
+		return
+	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "Password berhasil diperbarui! Keamanan akun ditingkatkan."})
+	// Sesi perangkat ini tetap aktif dengan token baru.
+	accessToken, refreshToken, err := generateTokens(user)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"message": "Password berhasil diperbarui. Silakan login kembali."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message":       "Password berhasil diperbarui! Sesi di perangkat lain telah dikeluarkan.",
+		"token":         accessToken,
+		"refresh_token": refreshToken,
+	})
 }

@@ -20,6 +20,8 @@ type ContentPlan struct {
 	PublishDate *time.Time   `json:"publish_date"`
 	PICs        []TeamMember `json:"pics" gorm:"many2many:content_plan_pics;"` 
 	Notes       string       `json:"notes"`
+	// Pembuat konten; nil untuk data lama (kepemilikan lalu dilihat dari PIC).
+	CreatedByID *uint        `json:"created_by_id" gorm:"index"`
 	CreatedAt   time.Time    `json:"created_at"`
 }
 

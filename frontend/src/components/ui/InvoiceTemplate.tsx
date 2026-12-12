@@ -46,7 +46,7 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, pa
   };
 
   return (
-    <div className="absolute top-0 -left-750 -z-50 bg-white">
+    <div className="light-scope absolute top-0 -left-750 -z-50 bg-white">
       <div ref={ref} className="bg-white text-black px-12 py-10 print:p-0 w-[210mm] min-h-[297mm] mx-auto text-[13px] leading-relaxed font-serif box-border relative">
         <style>{`
           @media print {

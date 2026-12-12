@@ -3,8 +3,11 @@ package controllers
 import (
 	"jalcode-api/config"
 	"jalcode-api/dto"
+	"jalcode-api/middleware"
 	"jalcode-api/models"
+	"jalcode-api/utils"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
@@ -59,8 +62,21 @@ func CreateTeamMember(c *gin.Context) {
 		return
 	}
 
+	if !canAssignRole(c, req.Role) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya Founder yang dapat menambahkan akun Founder"})
+		return
+	}
+	if len(req.Password) < minPasswordLength {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Password minimal 8 karakter"})
+		return
+	}
+
 	// Hash password sebelum simpan
-	hashedPassword, _ := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengenkripsi password"})
+		return
+	}
 
 	input := models.TeamMember{
 		Name:     req.Name,
@@ -69,7 +85,10 @@ func CreateTeamMember(c *gin.Context) {
 		Role:     req.Role,
 	}
 
-	config.DB.Create(&input)
+	if err := config.DB.Create(&input).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal menambahkan anggota (email mungkin sudah dipakai)"})
+		return
+	}
 	input.Password = "" // Sembunyikan saat return JSON
 	c.JSON(http.StatusCreated, gin.H{"message": "Anggota tim berhasil ditambahkan!", "data": input})
 }
@@ -99,18 +118,40 @@ func UpdateTeamMember(c *gin.Context) {
 		return
 	}
 
+	// Admin tidak boleh mengubah akun Founder atau menaikkan siapa pun menjadi Founder.
+	if !canManageMember(c, team) || !canAssignRole(c, req.Role) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya Founder yang dapat mengubah akun atau role Founder"})
+		return
+	}
+
+	credentialsChanged := team.Role != req.Role
 	team.Name = req.Name
 	team.Role = req.Role
 	team.Email = req.Email
 
 	if req.Password != "" {
-		hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
-		if err == nil {
-			team.Password = string(hashedPassword)
+		if len(req.Password) < minPasswordLength {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Password minimal 8 karakter"})
+			return
 		}
+		hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengenkripsi password"})
+			return
+		}
+		team.Password = string(hashedPassword)
+		credentialsChanged = true
 	}
 
-	config.DB.Save(&team)
+	// Password/role berubah: paksa sesi lama anggota ini login ulang.
+	if credentialsChanged {
+		team.TokenVersion++
+	}
+
+	if err := config.DB.Save(&team).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal memperbarui anggota (email mungkin sudah dipakai)"})
+		return
+	}
 	team.Password = ""
 	c.JSON(http.StatusOK, gin.H{"message": "Data anggota berhasil diperbarui", "data": team})
 }
@@ -133,6 +174,15 @@ func DeleteTeamMember(c *gin.Context) {
 		return
 	}
 
+	if team.ID == middleware.CurrentUserID(c) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Anda tidak dapat menghapus akun Anda sendiri"})
+		return
+	}
+	if !canManageMember(c, team) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya Founder yang dapat menghapus akun Founder"})
+		return
+	}
+
 	// Hapus data dari database
 	if err := config.DB.Delete(&team).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus anggota tim"})
@@ -143,7 +193,8 @@ func DeleteTeamMember(c *gin.Context) {
 }
 
 // @Summary Reset Password Tim
-// @Description Mereset password anggota tim menjadi default "jalcode123" (Hanya Admin)
+// @Description Mereset password anggota tim menjadi password sementara acak (Hanya Admin/Founder).
+// @Description Password sementara hanya dikirim sekali di respons ini; sesi lama anggota ikut dikeluarkan.
 // @Tags Teams
 // @Produce json
 // @Security BearerAuth
@@ -152,22 +203,50 @@ func ResetTeamPassword(c *gin.Context) {
 	id := c.Param("id")
 	var member models.TeamMember
 
-	// Cari anggota berdasarkan ID
 	if err := config.DB.First(&member, id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Anggota tidak ditemukan"})
 		return
 	}
 
-	//  hash untuk password default: "jalcode123"
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte("jalcode123"), bcrypt.DefaultCost)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat password default"})
+	if !canManageMember(c, member) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya Founder yang dapat mereset password Founder"})
 		return
 	}
 
-	// Simpan ke database
-	member.Password = string(hashedPassword)
-	config.DB.Save(&member)
+	tempPassword, err := utils.GenerateTempPassword(12)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat password sementara"})
+		return
+	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "Password berhasil direset menjadi: jalcode123"})
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(tempPassword), bcrypt.DefaultCost)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengenkripsi password"})
+		return
+	}
+
+	member.Password = string(hashedPassword)
+	member.TokenVersion++
+	if err := config.DB.Save(&member).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan password baru"})
+		return
+	}
+
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, gin.H{
+		"message":            "Password berhasil direset",
+		"temporary_password": tempPassword,
+	})
+}
+
+const minPasswordLength = 8
+
+// canAssignRole: hanya Founder yang boleh memberi role Founder.
+func canAssignRole(c *gin.Context, role string) bool {
+	return !strings.EqualFold(strings.TrimSpace(role), middleware.RoleFounder) || middleware.CurrentRole(c) == middleware.RoleFounder
+}
+
+// canManageMember: akun Founder hanya boleh diubah/dihapus/direset oleh Founder.
+func canManageMember(c *gin.Context, target models.TeamMember) bool {
+	return target.Role != middleware.RoleFounder || middleware.CurrentRole(c) == middleware.RoleFounder
 }

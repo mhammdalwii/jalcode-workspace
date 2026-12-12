@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"jalcode-api/config"
+	"jalcode-api/middleware"
 	"jalcode-api/dto"
 	"jalcode-api/models"
 	"net/http"
@@ -22,7 +23,12 @@ func GetMentees(c *gin.Context) {
 	var mentees []models.Mentee
 
 	// Preload Mentor agar datanya ikut ditarik dari DB
-	if err := config.DB.Preload("Mentor").Find(&mentees).Error; err != nil {
+	query := config.DB.Preload("Mentor")
+	if !isAdmin(c) {
+		// Member hanya melihat mentee bimbingannya sendiri
+		query = query.Where("mentor_id = ?", middleware.CurrentUserID(c))
+	}
+	if err := query.Find(&mentees).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data mentee"})
 		return
 	}

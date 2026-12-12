@@ -41,6 +41,9 @@ func SaveRequirement(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "ID Proyek tidak valid"})
 		return
 	}
+	if !ensureProjectAccess(c, uint(projectID)) {
+		return
+	}
 
 	var req dto.ProjectRequirementReq
 	if err := c.ShouldBindJSON(&req); err != nil {

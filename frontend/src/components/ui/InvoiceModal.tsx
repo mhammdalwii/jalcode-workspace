@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
-import { X, Plus, Trash2, Calculator } from "lucide-react";
+import { Plus, Trash2, Calculator, ReceiptText } from "lucide-react";
 import toast from "react-hot-toast";
-import Cookies from "js-cookie";
 import { Invoice, Project } from "@/types";
 import CurrencyInput from "@/components/ui/CurrencyInput"; // 🚀 1. IMPORT CURRENCY INPUT
+import { Button, Field, FormSection, IconButton, Modal, cn, inputClass, rupiah, selectClass } from "@/components/ui/kit";
+import { fetchWithAuth } from "@/utils/fetchApi";
 
 interface InvoiceModalProps {
   isOpen: boolean;
@@ -64,18 +65,16 @@ export default function InvoiceModal({ isOpen, onClose, onSuccess, editData, pro
     }
   }, [isOpen, editData, projects]);
 
-  if (!isOpen) return null;
-
   // Fungsi update item dinamis
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const updateItem = (index: number, field: string, value: any) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const newItems = [...items] as any;
-    newItems[index][field] = value;
-
+    const updated = { ...newItems[index], [field]: value };
     if (field === "price" || field === "quantity") {
-      newItems[index].total = newItems[index].price * newItems[index].quantity;
+      updated.total = updated.price * updated.quantity;
     }
+    newItems[index] = updated;
     setItems(newItems);
   };
 
@@ -99,9 +98,9 @@ export default function InvoiceModal({ isOpen, onClose, onSuccess, editData, pro
       const url = editData ? `${process.env.NEXT_PUBLIC_API_URL}/api/invoices/${editData.id}` : `${process.env.NEXT_PUBLIC_API_URL}/api/invoices/`;
       const method = editData ? "PUT" : "POST";
 
-      const res = await fetch(url, {
+      const res = await fetchWithAuth(url, {
         method,
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${Cookies.get("token")}` },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
@@ -118,136 +117,129 @@ export default function InvoiceModal({ isOpen, onClose, onSuccess, editData, pro
     }
   };
 
+  const miniLabel = "mb-1 block text-xs font-medium text-slate-500";
+
   return (
-    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex justify-center items-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
-          <h2 className="text-lg font-bold text-slate-800">{editData ? "Edit Tagihan" : "Terbitkan Tagihan Baru"}</h2>
-          <button onClick={onClose} className="p-2 text-slate-400 hover:text-red-500 rounded-full transition">
-            <X size={20} />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-6 overflow-y-auto">
-          {/* 🚀 3. STRUKTUR LAYOUT BARU: Proyek (Atas), Layanan & Status (Bawahnya) */}
-          <div className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Proyek Klien</label>
-              <select required value={formData.project_id} onChange={(e) => setFormData({ ...formData, project_id: Number(e.target.value) })} className="w-full px-3 py-2.5 border rounded-xl text-sm outline-none bg-slate-50 font-medium">
-                <option value={0} disabled>
-                  -- Pilih Proyek --
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      locked={isSubmitting}
+      size="xl"
+      icon={ReceiptText}
+      title={editData ? "Edit tagihan" : "Terbitkan tagihan baru"}
+      description="Pilih proyek, isi rincian pekerjaan, dan atur tanggal jatuh tempo."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            Batal
+          </Button>
+          <Button type="submit" form="invoice-form" loading={isSubmitting}>
+            {editData ? "Simpan perubahan" : "Terbitkan tagihan"}
+          </Button>
+        </>
+      }
+    >
+      <form id="invoice-form" onSubmit={handleSubmit} className="space-y-6">
+        {/* 🚀 3. STRUKTUR LAYOUT BARU: Proyek (Atas), Layanan & Status (Bawahnya) */}
+        <FormSection title="Informasi tagihan">
+          <Field label="Proyek klien" htmlFor="invoice-project" required>
+            <select id="invoice-project" required autoFocus value={formData.project_id} onChange={(e) => setFormData({ ...formData, project_id: Number(e.target.value) })} className={selectClass()}>
+              <option value={0} disabled>
+                Pilih proyek…
+              </option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title} ({p.client?.company || "Internal"})
                 </option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title} ({p.client?.company || "Internal"})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Jenis Layanan</label>
-                {/* 🚀 KOTAK INPUT LAYANAN YANG SELAMA INI HILANG */}
-                <input
-                  required
-                  type="text"
-                  placeholder="Contoh: Web Dev / UI UX / SEO"
-                  value={formData.service_type}
-                  onChange={(e) => setFormData({ ...formData, service_type: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-xl text-sm outline-none focus:border-blue-500 text-black font-medium"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Status</label>
-                <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="w-full px-3 py-2 border rounded-xl text-sm outline-none font-bold">
-                  <option value="Unpaid">Unpaid</option>
-                  <option value="Paid">Paid</option>
-                  <option value="Overdue font-bold text-red-600">Overdue</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* TABEL RINCIAN ITEM DINAMIS */}
-          <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Rincian Pekerjaan</label>
-            <div className="space-y-3">
-              {items.map((item, idx) => (
-                <div key={idx} className="flex gap-2 items-start bg-slate-50 p-3 rounded-xl border border-slate-100 group">
-                  <div className="flex-1">
-                    <input
-                      placeholder="Deskripsi (misal: Desain UI/UX)"
-                      className="w-full bg-transparent border-b border-slate-200 focus:border-blue-500 outline-none text-sm py-1 mb-2 font-medium text-black"
-                      value={item.description}
-                      onChange={(e) => updateItem(idx, "description", e.target.value)}
-                    />
-                    <div className="flex gap-4">
-                      <div className="w-16">
-                        <p className="text-[10px] text-slate-400 uppercase font-bold">Qty</p>
-                        <input type="number" min={1} className="w-full bg-transparent outline-none text-sm font-bold text-black" value={item.quantity} onChange={(e) => updateItem(idx, "quantity", Number(e.target.value))} />
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-[10px] text-slate-400 uppercase font-bold">Harga Satuan (Rp)</p>
-
-                        {/* 🚀 4. BOOM! MENGGUNAKAN CURRENCY INPUT */}
-                        <CurrencyInput
-                          value={item.price}
-                          onChange={(val) => updateItem(idx, "price", val)}
-                          className="w-full bg-transparent outline-none text-sm font-bold text-blue-600 focus:border-b focus:border-blue-300"
-                          placeholder="0"
-                        />
-                      </div>
-                      <div className="w-32 text-right shrink-0">
-                        <p className="text-[10px] text-slate-400 uppercase font-bold">Subtotal</p>
-                        <p className="text-sm font-mono font-bold text-slate-700 pt-0.5">Rp {item.total.toLocaleString("id-ID")}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <button type="button" onClick={() => setItems(items.filter((_, i) => i !== idx))} className="text-slate-300 hover:text-red-500 pt-1 shrink-0">
-                    <Trash2 size={18} />
-                  </button>
-                </div>
               ))}
-              <button type="button" onClick={() => setItems([...items, { description: "", quantity: 1, price: 0, total: 0 }])} className="flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition">
-                <Plus size={14} /> Tambah Baris
-              </button>
-            </div>
-          </div>
+            </select>
+          </Field>
 
-          {/* TOTAL & TANGGAL */}
-          <div className="bg-slate-900 rounded-2xl p-4 text-white flex justify-between items-center shadow-lg">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-white/10 rounded-lg">
-                <Calculator size={20} />
-              </div>
-              <p className="text-sm font-medium text-slate-300">Total Tagihan</p>
-            </div>
-            <p className="text-2xl font-black font-mono">Rp {grandTotal.toLocaleString("id-ID")}</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Tanggal Terbit</label>
-              <input required type="date" value={formData.issue_date} onChange={(e) => setFormData({ ...formData, issue_date: e.target.value })} className="w-full px-3 py-2 border rounded-xl text-sm outline-none bg-slate-50" />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Jatuh Tempo</label>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Jenis layanan" htmlFor="invoice-service" required>
+              {/* 🚀 KOTAK INPUT LAYANAN YANG SELAMA INI HILANG */}
               <input
+                id="invoice-service"
                 required
-                type="date"
-                value={formData.due_date}
-                onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
-                className="w-full px-3 py-2 border rounded-xl text-sm outline-none text-red-600 font-bold bg-slate-50"
+                type="text"
+                placeholder="Contoh: Web Dev / UI UX / SEO"
+                value={formData.service_type}
+                onChange={(e) => setFormData({ ...formData, service_type: e.target.value })}
+                className={inputClass()}
               />
-            </div>
+            </Field>
+            <Field label="Status" htmlFor="invoice-status">
+              <select id="invoice-status" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className={selectClass()}>
+                <option value="Unpaid">Unpaid</option>
+                <option value="Paid">Paid</option>
+                <option value="Overdue">Overdue</option>
+              </select>
+            </Field>
+          </div>
+        </FormSection>
+
+        {/* TABEL RINCIAN ITEM DINAMIS */}
+        <FormSection title="Rincian pekerjaan">
+          <div className="space-y-2.5">
+            {items.map((item, idx) => (
+              <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                <div className="grid grid-cols-12 items-end gap-3">
+                  <div className="col-span-12 sm:col-span-4">
+                    <label htmlFor={`invoice-item-desc-${idx}`} className={miniLabel}>
+                      Deskripsi
+                    </label>
+                    <input id={`invoice-item-desc-${idx}`} placeholder="Misal: Desain UI/UX" className={inputClass()} value={item.description} onChange={(e) => updateItem(idx, "description", e.target.value)} />
+                  </div>
+                  <div className="col-span-3 sm:col-span-2">
+                    <label htmlFor={`invoice-item-qty-${idx}`} className={miniLabel}>
+                      Qty
+                    </label>
+                    <input id={`invoice-item-qty-${idx}`} type="number" min={1} className={cn(inputClass(), "tabular-nums")} value={item.quantity} onChange={(e) => updateItem(idx, "quantity", Number(e.target.value))} />
+                  </div>
+                  <div className="col-span-9 sm:col-span-3">
+                    <span className={miniLabel}>Harga satuan (Rp)</span>
+                    {/* 🚀 4. BOOM! MENGGUNAKAN CURRENCY INPUT */}
+                    <CurrencyInput value={item.price} onChange={(val) => updateItem(idx, "price", val)} className={cn(inputClass(), "font-mono tabular-nums")} placeholder="0" />
+                  </div>
+                  <div className="col-span-12 flex items-end justify-between gap-2 sm:col-span-3">
+                    <div className="min-w-0 sm:flex-1 sm:text-right">
+                      <span className={miniLabel}>Subtotal</span>
+                      <p className="flex h-10 items-center whitespace-nowrap font-mono text-sm font-semibold tabular-nums text-slate-800 sm:justify-end">{rupiah(item.total)}</p>
+                    </div>
+                    <IconButton icon={Trash2} label="Hapus item" tone="danger" onClick={() => setItems(items.filter((_, i) => i !== idx))} className="mb-1" />
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {items.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 px-3 py-6 text-center text-sm text-slate-500">Belum ada item. Tambahkan rincian pekerjaan.</p>}
+
+            <Button variant="secondary" size="sm" icon={Plus} onClick={() => setItems([...items, { description: "", quantity: 1, price: 0, total: 0 }])}>
+              Tambah item
+            </Button>
           </div>
 
-          <button type="submit" disabled={isSubmitting} className="w-full py-4 bg-blue-600 text-white font-bold rounded-2xl hover:bg-blue-700 transition shadow-xl shadow-blue-100 disabled:bg-slate-300">
-            {isSubmitting ? "Memproses..." : editData ? "Update Tagihan" : "Terbitkan Tagihan"}
-          </button>
-        </form>
-      </div>
-    </div>
+          {/* TOTAL */}
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/15 bg-primary/[0.07] px-4 py-3.5">
+            <div className="flex items-center gap-2.5 text-primary">
+              <Calculator size={18} />
+              <p className="text-sm font-semibold">Total tagihan</p>
+            </div>
+            <p className="font-mono text-xl font-bold tabular-nums text-slate-900">{rupiah(grandTotal)}</p>
+          </div>
+        </FormSection>
+
+        <FormSection title="Tanggal">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Tanggal terbit" htmlFor="invoice-issue" required>
+              <input id="invoice-issue" required type="date" value={formData.issue_date} onChange={(e) => setFormData({ ...formData, issue_date: e.target.value })} className={inputClass()} />
+            </Field>
+            <Field label="Jatuh tempo" htmlFor="invoice-due" required>
+              <input id="invoice-due" required type="date" value={formData.due_date} onChange={(e) => setFormData({ ...formData, due_date: e.target.value })} className={inputClass()} />
+            </Field>
+          </div>
+        </FormSection>
+      </form>
+    </Modal>
   );
 }
