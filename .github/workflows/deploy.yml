@@ -4,34 +4,48 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Eksekusi Perintah di VPS via SSH
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Deploy ke VPS via SSH
+        uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USERNAME }}
-          password: ${{ secrets.VPS_PASSWORD }}
+          key: ${{ secrets.VPS_SSH_KEY }}
           port: 22
           script: |
-            # MANTRA BARU: Hentikan robot seketika jika ada error sekecil apapun!
-            set -e 
+            set -e
 
-            echo "Memulai proses Deployment Otomatis 🚀"
-            cd /root/jalcode-workspace
+            echo "Memulai deployment 🚀"
+            cd ~/jalcode-workspace
 
-            # MANTRA BARU: Sinkronisasi Paksa! Abaikan konflik, ikuti 100% kode dari GitHub
+            # Ikuti 100% kode di GitHub. File lokal yang tidak dilacak git
+            # (backend/.env, backend/.env.db, backend/docker-compose.override.yml) tetap aman.
             git fetch origin
             git reset --hard origin/main
 
-            # Masuk ke ruang mesin
             cd backend
+            # Build ulang tanpa "down" dulu, supaya downtime sesingkat mungkin.
+            docker compose up -d --build --remove-orphans
+            docker image prune -f
 
-            echo "Merakit ulang Docker..."
-            docker compose down
-            docker compose up -d --build
-
-            echo "Deployment Berhasil Mutlak! API sudah terupdate ✅"
+            # Pastikan API benar-benar hidup.
+            for i in $(seq 1 20); do
+              code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/api/docs/index.html || true)
+              if [ "$code" = "200" ]; then echo "API sehat ✅"; exit 0; fi
+              sleep 3
+            done
+            echo "API tidak merespons 200 setelah deploy ❌"
+            docker logs --tail 50 jalcode-api-server
+            exit 1
