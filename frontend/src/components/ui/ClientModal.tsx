@@ -1,10 +1,12 @@
 import { useEffect } from "react";
-import Cookies from "js-cookie";
 import toast from "react-hot-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { clientSchema, ClientFormValues } from "@/validations";
 import { Client } from "@/types";
+import { Building2 } from "lucide-react";
+import { Button, Field, Modal, inputClass, textareaClass } from "@/components/ui/kit";
+import { fetchWithAuth } from "@/utils/fetchApi";
 
 //  SCHEMA VALIDASI ZOD
 
@@ -54,12 +56,9 @@ export default function ClientModal({ isOpen, onClose, onSuccess, editData }: Cl
       const url = editData ? `${process.env.NEXT_PUBLIC_API_URL}/api/clients/${editData.id}` : `${process.env.NEXT_PUBLIC_API_URL}/api/clients/`;
       const method = editData ? "PUT" : "POST";
 
-      const res = await fetch(url, {
+      const res = await fetchWithAuth(url, {
         method,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${Cookies.get("token")}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
 
@@ -74,62 +73,48 @@ export default function ClientModal({ isOpen, onClose, onSuccess, editData }: Cl
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white p-6 rounded-xl shadow-xl max-w-md w-full">
-        <h3 className="text-xl font-bold mb-4 text-gray-900">{editData ? "Edit Data Klien" : "Tambah Klien Baru"}</h3>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      locked={isSubmitting}
+      icon={Building2}
+      title={editData ? "Edit data klien" : "Tambah klien baru"}
+      description="Informasi kontak perusahaan dan PIC utama."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            Batal
+          </Button>
+          <Button type="submit" form="client-form" loading={isSubmitting}>
+            {editData ? "Simpan perubahan" : "Tambah klien"}
+          </Button>
+        </>
+      }
+    >
+      <form id="client-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <Field label="Nama perusahaan / instansi" htmlFor="client-company" required error={errors.company?.message}>
+          <input id="client-company" type="text" autoFocus {...register("company")} className={inputClass(!!errors.company)} placeholder="PT Contoh Digital" />
+        </Field>
 
-        {/* GUNAKAN handleSubmit DARI REACT HOOK FORM */}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nama Perusahaan / Instansi *</label>
-            {/* GANTIKAN value & onChange DENGAN {...register("nama_field")} */}
-            <input type="text" {...register("company")} className={`w-full px-3 py-2 border rounded-lg text-black focus:outline-none focus:ring-2 ${errors.company ? "border-red-500 focus:ring-red-200" : "focus:ring-blue-200"}`} />
-            {errors.company && <p className="text-red-500 text-xs mt-1">{errors.company.message}</p>}
-          </div>
+        <Field label="Nama PIC (kontak utama)" htmlFor="client-name" required error={errors.name?.message}>
+          <input id="client-name" type="text" {...register("name")} className={inputClass(!!errors.name)} placeholder="Nama lengkap" />
+        </Field>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nama PIC (Kontak Utama) *</label>
-            <input type="text" {...register("name")} className={`w-full px-3 py-2 border rounded-lg text-black focus:outline-none focus:ring-2 ${errors.name ? "border-red-500 focus:ring-red-200" : "focus:ring-blue-200"}`} />
-            {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name.message}</p>}
-          </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Email" htmlFor="client-email" error={errors.email?.message}>
+            <input id="client-email" type="text" inputMode="email" {...register("email")} className={inputClass(!!errors.email)} placeholder="nama@perusahaan.com" />
+          </Field>
+          <Field label="No. WhatsApp" htmlFor="client-phone" error={errors.phone?.message}>
+            {/* Tetap type="text" agar tanda + bisa masuk, validasi diurus Zod */}
+            <input id="client-phone" type="text" inputMode="tel" {...register("phone")} className={inputClass(!!errors.phone)} placeholder="+6281…" />
+          </Field>
+        </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-              <input type="text" {...register("email")} className={`w-full px-3 py-2 border rounded-lg text-black focus:outline-none focus:ring-2 ${errors.email ? "border-red-500 focus:ring-red-200" : "focus:ring-blue-200"}`} />
-              {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">No. WhatsApp</label>
-              {/* Note: Tetap gunakan type="text" agar tanda + bisa masuk, validasi diurus Zod */}
-              <input
-                type="text"
-                {...register("phone")}
-                className={`w-full px-3 py-2 border rounded-lg text-black focus:outline-none focus:ring-2 ${errors.phone ? "border-red-500 focus:ring-red-200" : "focus:ring-blue-200"}`}
-                placeholder="+6281..."
-              />
-              {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone.message}</p>}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Alamat</label>
-            <textarea {...register("address")} className="w-full px-3 py-2 border rounded-lg text-black h-20 focus:outline-none focus:ring-2 focus:ring-blue-200"></textarea>
-          </div>
-
-          <div className="flex gap-3 mt-6">
-            <button type="button" onClick={onClose} className="flex-1 py-2 border rounded-lg hover:bg-gray-50 text-gray-800">
-              Batal
-            </button>
-            <button type="submit" disabled={isSubmitting} className="flex-1 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
-              {isSubmitting ? "Menyimpan..." : "Simpan Data"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <Field label="Alamat" htmlFor="client-address">
+          <textarea id="client-address" {...register("address")} className={textareaClass()} placeholder="Alamat kantor (opsional)" />
+        </Field>
+      </form>
+    </Modal>
   );
 }

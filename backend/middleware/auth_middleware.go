@@ -21,7 +21,7 @@ func RequireAuth(c *gin.Context) {
 	}
 
 	// Pisahkan kata "Bearer " untuk mengambil token aslinya saja
-	tokenString := strings.Replace(authHeader, "Bearer ", "", 1)
+	tokenString := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
 
 	// Validasi keaslian token menggunakan kunci rahasia dari .env
 	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
@@ -29,7 +29,7 @@ func RequireAuth(c *gin.Context) {
 			return nil, fmt.Errorf("metode enkripsi tidak valid")
 		}
 		return []byte(os.Getenv("JWT_SECRET")), nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 
 	// Jika token rusak, palsu, atau kedaluwarsa
 	if err != nil || !token.Valid {

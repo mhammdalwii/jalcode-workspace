@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
-import { X, Calculator, PieChart, Wallet, Users, AlertTriangle, Save, Loader2 } from "lucide-react"; // 🚀 Tambah Loader2
+import { useState, useEffect, useMemo } from "react";
+import { Calculator, PieChart, Wallet, Users, AlertTriangle, Save, Loader2, Building2 } from "lucide-react";
 import { Invoice, Project } from "@/types";
 import toast from "react-hot-toast";
-import Cookies from "js-cookie";
+import { Avatar, Badge, Button, EmptyState, Modal, cn, statusTone } from "@/components/ui/kit";
+import { fetchWithAuth } from "@/utils/fetchApi";
 
 interface FeeCalculatorModalProps {
   isOpen: boolean;
@@ -15,9 +16,10 @@ export default function FeeCalculatorModal({ isOpen, onClose, invoice, project }
   const [agencyPct, setAgencyPct] = useState(20);
   const [memberPcts, setMemberPcts] = useState<Record<number, number>>({});
   const [isSaving, setIsSaving] = useState(false);
-  const [isLoading, setIsLoading] = useState(true); // 🚀 State loading baru
+  const [isLoading, setIsLoading] = useState(true);
 
-  const teamMembers = project?.team_members || [];
+  // useMemo: tanpa ini, proyek tanpa anggota membuat array baru tiap render dan memicu fetch berulang
+  const teamMembers = useMemo(() => project?.team_members || [], [project?.team_members]);
   const memberCount = teamMembers.length;
 
   useEffect(() => {
@@ -26,13 +28,11 @@ export default function FeeCalculatorModal({ isOpen, onClose, invoice, project }
 
       const fetchSavedData = async () => {
         try {
-          const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/invoices/${invoice.id}/profit`, {
-            headers: { Authorization: `Bearer ${Cookies.get("token")}` },
-          });
+          const res = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/invoices/${invoice.id}/profit`);
           const json = await res.json();
 
           if (json.data && json.data.length > 0) {
-            // 🚀 SKENARIO 1: DATA SUDAH PERNAH DISIMPAN SEBELUMNYA!
+            // SKENARIO 1: DATA SUDAH PERNAH DISIMPAN SEBELUMNYA
             const savedProfits = json.data;
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const totalTeamCut = savedProfits.reduce((acc: number, curr: any) => acc + curr.amount, 0);
@@ -48,7 +48,7 @@ export default function FeeCalculatorModal({ isOpen, onClose, invoice, project }
             });
             setMemberPcts(loadedMemberPcts);
           } else {
-            // 🚀 SKENARIO 2: BELUM ADA DATA, PAKAI ATURAN TIERED OTOMATIS
+            // SKENARIO 2: BELUM ADA DATA, PAKAI ATURAN TIERED OTOMATIS
             if (invoice.amount <= 500000) setAgencyPct(10);
             else setAgencyPct(20);
 
@@ -73,18 +73,6 @@ export default function FeeCalculatorModal({ isOpen, onClose, invoice, project }
   }, [isOpen, invoice, memberCount, teamMembers]);
 
   if (!isOpen || !invoice) return null;
-
-  // 🚀 Tampilan saat sedang menarik data dari database
-  if (isLoading) {
-    return (
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div className="bg-white p-8 rounded-2xl flex flex-col items-center shadow-2xl">
-          <Loader2 className="animate-spin text-emerald-600 mb-3" size={40} />
-          <p className="text-sm font-bold text-gray-700 animate-pulse">Menyelaraskan Brankas Data...</p>
-        </div>
-      </div>
-    );
-  }
 
   const formatRupiah = (amount: number) => {
     return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount);
@@ -113,12 +101,9 @@ export default function FeeCalculatorModal({ isOpen, onClose, invoice, project }
     }));
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/invoices/${invoice.id}/profit`, {
+      const res = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/invoices/${invoice.id}/profit`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${Cookies.get("token")}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ distributions }),
       });
 
@@ -134,118 +119,139 @@ export default function FeeCalculatorModal({ isOpen, onClose, invoice, project }
     }
   };
 
-  return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white p-0 rounded-xl shadow-2xl max-w-lg w-full overflow-hidden">
-        {/* HEADER */}
-        <div className="bg-linear-to-r from-green-600 to-emerald-600 p-6 text-white flex justify-between items-center">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-white/20 rounded-lg backdrop-blur-md">
-              <Calculator size={24} className="text-white" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold">Kalkulator Profit Sharing</h3>
-              <p className="text-green-100 text-xs">Invoice: {invoice.invoice_number}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-2 text-white hover:bg-white/20 rounded-full transition">
-            <X size={20} />
-          </button>
-        </div>
+  const pctValid = totalMemberPct === 100;
 
-        <div className="p-6 text-gray-800 space-y-6">
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      locked={isSaving}
+      icon={Calculator}
+      size="lg"
+      title="Kalkulator profit sharing"
+      description={`Invoice ${invoice.invoice_number}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isSaving}>
+            Tutup
+          </Button>
+          <Button icon={Save} onClick={handleSaveToDB} loading={isSaving} disabled={isLoading || memberCount === 0}>
+            {isSaving ? "Menyimpan..." : "Kunci & simpan komisi"}
+          </Button>
+        </>
+      }
+    >
+      {isLoading ? (
+        <div className="flex flex-col items-center justify-center py-16">
+          <Loader2 className="mb-3 animate-spin text-primary" size={28} />
+          <p className="text-sm text-slate-500">Menyelaraskan data komisi...</p>
+        </div>
+      ) : (
+        <div className="space-y-6">
           {/* TOTAL INVOICE */}
-          <div className="text-center">
-            <p className="text-sm text-gray-500 font-medium mb-1">Total Nilai Proyek ({project?.title})</p>
-            <p className="text-4xl font-extrabold text-gray-900">{formatRupiah(totalAmount)}</p>
-            <span className={`inline-block mt-2 px-3 py-1 text-xs font-bold rounded-full ${invoice.status === "Paid" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}>Status: {invoice.status}</span>
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-slate-500">Total nilai proyek{project?.title ? ` · ${project.title}` : ""}</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight text-slate-900 sm:text-3xl">{formatRupiah(totalAmount)}</p>
+              </div>
+              <Badge tone={statusTone(invoice.status)} dot>
+                {invoice.status}
+              </Badge>
+            </div>
           </div>
 
           {/* SLIDER PENGATURAN KAS AGENSI */}
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-sm font-semibold flex items-center gap-1">
-                <PieChart size={16} className="text-blue-600" /> Potongan Agensi ({agencyPct}%)
-              </span>
-              <span className="text-sm font-semibold flex items-center gap-1">
-                <Users size={16} className="text-indigo-600" /> Jatah Tim ({teamPct}%)
+          <div>
+            <div className="mb-2 flex items-center justify-between text-sm">
+              <label htmlFor="fee-agency-pct" className="flex items-center gap-1.5 font-medium text-slate-700">
+                <PieChart size={15} className="text-slate-400" /> Potongan agensi <span className="tabular-nums text-primary">{agencyPct}%</span>
+              </label>
+              <span className="flex items-center gap-1.5 font-medium text-slate-700">
+                <Users size={15} className="text-slate-400" /> Jatah tim <span className="tabular-nums text-indigo-600">{teamPct}%</span>
               </span>
             </div>
-            <input type="range" min="0" max="100" step="5" value={agencyPct} onChange={(e) => setAgencyPct(Number(e.target.value))} className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600" />
+            <input
+              id="fee-agency-pct"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={agencyPct}
+              onChange={(e) => setAgencyPct(Number(e.target.value))}
+              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-primary"
+            />
           </div>
 
           {/* DISTRIBUSI KAS UTAMA */}
-          <div className="flex gap-4">
-            <div className="flex-1 bg-blue-50 border border-blue-100 p-4 rounded-xl">
-              <p className="text-xs text-blue-600 font-bold uppercase tracking-wider mb-1">Masuk Kas Agensi</p>
-              <p className="text-xl font-bold text-blue-900">{formatRupiah(agencyCut)}</p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-surface p-4">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                <Building2 size={14} className="text-primary" /> Masuk kas agensi
+              </p>
+              <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{formatRupiah(agencyCut)}</p>
             </div>
-            <div className="flex-1 bg-indigo-50 border border-indigo-100 p-4 rounded-xl">
-              <p className="text-xs text-indigo-600 font-bold uppercase tracking-wider mb-1">Dibagikan Ke Tim</p>
-              <p className="text-xl font-bold text-indigo-900">{formatRupiah(teamCut)}</p>
+            <div className="rounded-xl border border-slate-200 bg-surface p-4">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                <Users size={14} className="text-indigo-600" /> Dibagikan ke tim
+              </p>
+              <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{formatRupiah(teamCut)}</p>
             </div>
           </div>
 
           {/* RINCIAN PER ANGGOTA TIM */}
           <div>
-            <div className="flex justify-between items-center border-b pb-2 mb-3">
-              <h4 className="font-bold text-gray-800 flex items-center gap-2">
-                <Wallet size={18} /> Rincian Transfer Tim
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <Wallet size={16} className="text-slate-400" /> Rincian transfer tim
               </h4>
-              {totalMemberPct !== 100 && memberCount > 0 && (
-                <span className="text-xs font-bold text-red-600 bg-red-100 px-2 py-1 rounded flex items-center gap-1">
-                  <AlertTriangle size={12} /> Total: {totalMemberPct}%
-                </span>
-              )}
+              {memberCount > 0 &&
+                (pctValid ? (
+                  <Badge tone="green">Total {totalMemberPct}%</Badge>
+                ) : (
+                  <Badge tone="red">
+                    <AlertTriangle size={12} /> Total {totalMemberPct}%
+                  </Badge>
+                ))}
             </div>
 
             {memberCount === 0 ? (
-              <p className="text-sm text-gray-500 text-center py-4 italic">Proyek ini belum memiliki anggota tim (PIC).</p>
+              <EmptyState icon={Users} title="Belum ada anggota tim" description="Proyek ini belum memiliki anggota tim (PIC)." className="rounded-xl border border-dashed border-slate-200 py-8" />
             ) : (
-              <div className="space-y-3 max-h-48 overflow-y-auto pr-1">
+              <div className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
                 {teamMembers.map((member) => {
                   const mPct = memberPcts[member.id] || 0;
                   const mCut = (teamCut * mPct) / 100;
 
                   return (
-                    <div key={member.id} className="flex justify-between items-center p-3 bg-white border border-gray-100 shadow-sm rounded-lg hover:border-gray-200 transition">
-                      <div className="flex-1">
-                        <p className="font-semibold text-gray-900 truncate">{member.name}</p>
-                        <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">{member.role}</p>
+                    <div key={member.id} className="flex items-center gap-3 px-3 py-2.5 transition hover:bg-slate-50/70">
+                      <Avatar name={member.name} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-slate-900">{member.name}</p>
+                        <p className="truncate text-xs text-slate-500">{member.role}</p>
                       </div>
 
-                      <div className="flex items-center gap-3">
-                        <div className="flex items-center bg-gray-50 border border-gray-200 rounded-md px-2 py-1">
-                          <input
-                            type="number"
-                            min="0"
-                            max="100"
-                            value={mPct}
-                            onChange={(e) => handleMemberPctChange(member.id, Number(e.target.value))}
-                            className="w-10 text-center bg-transparent text-sm font-bold text-gray-700 focus:outline-none"
-                          />
-                          <span className="text-gray-500 text-sm font-bold">%</span>
-                        </div>
-                        <p className="font-bold text-green-600 w-24 text-right">{formatRupiah(mCut)}</p>
+                      <div className={cn("flex h-8 items-center rounded-lg border bg-surface px-2", pctValid ? "border-slate-200" : "border-red-200")}>
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          aria-label={`Persentase ${member.name}`}
+                          value={mPct}
+                          onChange={(e) => handleMemberPctChange(member.id, Number(e.target.value))}
+                          className="w-10 bg-transparent text-center text-sm font-semibold tabular-nums text-slate-700 focus:outline-none"
+                        />
+                        <span className="text-xs font-medium text-slate-400">%</span>
                       </div>
+                      <p className="w-28 text-right text-sm font-semibold tabular-nums text-emerald-600">{formatRupiah(mCut)}</p>
                     </div>
                   );
                 })}
               </div>
             )}
           </div>
-
-          <div className="pt-2">
-            <button
-              onClick={handleSaveToDB}
-              disabled={isSaving || memberCount === 0}
-              className="w-full flex items-center justify-center gap-2 bg-slate-900 text-white font-bold py-3 rounded-xl hover:bg-slate-800 transition disabled:bg-slate-400"
-            >
-              <Save size={18} /> {isSaving ? "Menyimpan..." : "Kunci & Simpan Catatan Komisi"}
-            </button>
-          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </Modal>
   );
 }

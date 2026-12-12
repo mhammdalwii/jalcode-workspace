@@ -1,12 +1,13 @@
 import { useEffect } from "react";
-import { X, Tag } from "lucide-react";
+import { Tag } from "lucide-react";
 import toast from "react-hot-toast";
-import Cookies from "js-cookie";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import CurrencyInput from "@/components/ui/CurrencyInput";
 import { pricelistSchema, PricelistFormValues } from "@/validations";
 import { Pricelist, Category } from "@/types";
+import { Button, Field, Modal, cn, inputClass, selectClass, textareaClass } from "@/components/ui/kit";
+import { fetchWithAuth } from "@/utils/fetchApi";
 
 interface PricelistModalProps {
   isOpen: boolean;
@@ -56,16 +57,14 @@ export default function PricelistModal({ isOpen, onClose, onSuccess, editData, c
     }
   }, [isOpen, editData, reset, categories]);
 
-  if (!isOpen) return null;
-
   const onSubmit = async (data: PricelistFormValues) => {
     try {
       const url = editData ? `${process.env.NEXT_PUBLIC_API_URL}/api/pricelists/${editData.id}` : `${process.env.NEXT_PUBLIC_API_URL}/api/pricelists/`;
       const method = editData ? "PUT" : "POST";
 
-      const res = await fetch(url, {
+      const res = await fetchWithAuth(url, {
         method,
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${Cookies.get("token")}` },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
 
@@ -74,43 +73,40 @@ export default function PricelistModal({ isOpen, onClose, onSuccess, editData, c
       toast.success(`Katalog harga berhasil ${editData ? "diperbarui" : "ditambahkan"}!`);
       onSuccess();
       onClose();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       toast.error(err.message);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex justify-center items-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col text-black">
-        <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-          <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-            <Tag size={18} className="text-blue-600" /> {editData ? "Edit Item Harga" : "Tambah Item Harga Standar"}
-          </h2>
-          <button onClick={onClose} className="p-2 text-slate-400 hover:text-red-500 rounded-full transition">
-            <X size={18} />
-          </button>
-        </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      locked={isSubmitting}
+      icon={Tag}
+      title={editData ? "Edit item harga" : "Tambah item harga"}
+      description="Harga dasar standar untuk katalog layanan."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            Batal
+          </Button>
+          <Button type="submit" form="pricelist-form" loading={isSubmitting}>
+            {editData ? "Simpan perubahan" : "Simpan ke katalog"}
+          </Button>
+        </>
+      }
+    >
+      <form id="pricelist-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <Field label="Nama jasa / paket" htmlFor="pricelist-name" required error={errors.service_name?.message}>
+          <input id="pricelist-name" type="text" autoFocus {...register("service_name")} className={inputClass(!!errors.service_name)} placeholder="Misal: Landing Page Premium" />
+        </Field>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
-              Nama Jasa / Paket <span className="text-red-500">*</span>
-            </label>
-            <input
-              {...register("service_name")}
-              type="text"
-              placeholder="Misal: Landing Page Premium"
-              className={`w-full px-3 py-2 border rounded-xl text-sm outline-none bg-white ${errors.service_name ? "border-red-500 focus:border-red-500" : "focus:border-blue-500"}`}
-            />
-            {errors.service_name && <p className="text-red-500 text-xs mt-1">{errors.service_name.message}</p>}
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
-              Kategori <span className="text-red-500">*</span>
-            </label>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Kategori" htmlFor="pricelist-category" required error={errors.category?.message}>
             {/* 🚀 SELECT KATEGORI DINAMIS DARI DATABASE */}
-            <select {...register("category")} className="w-full px-3 py-2 border rounded-xl text-sm outline-none bg-white focus:border-blue-500">
+            <select id="pricelist-category" {...register("category")} className={selectClass(!!errors.category)}>
               {categories.length === 0 && <option value="">Belum ada kategori</option>}
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.name}>
@@ -118,38 +114,22 @@ export default function PricelistModal({ isOpen, onClose, onSuccess, editData, c
                 </option>
               ))}
             </select>
-            {errors.category && <p className="text-red-500 text-xs mt-1">{errors.category.message}</p>}
-          </div>
+          </Field>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
-              Harga Dasar Standar (Rp) <span className="text-red-500">*</span>
-            </label>
+          <Field label="Harga dasar (Rp)" required error={errors.price?.message}>
             <CurrencyInput
               value={currentPrice || 0}
               onChange={(val) => setValue("price", val, { shouldValidate: true })}
-              className={`w-full px-3 py-2 border rounded-xl text-sm font-mono font-bold outline-none bg-white ${errors.price ? "border-red-500 text-red-600 focus:border-red-500" : "text-blue-600 focus:border-blue-500"}`}
-              placeholder="Masukkan nominal harga"
+              className={cn(inputClass(!!errors.price), "font-mono font-semibold tabular-nums")}
+              placeholder="Contoh: 2.500.000"
             />
-            {errors.price && <p className="text-red-500 text-xs mt-1">{errors.price.message}</p>}
-          </div>
+          </Field>
+        </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Deskripsi / Cakupan Fitur</label>
-            <textarea
-              {...register("description")}
-              placeholder="Misal: Maks 5 Halaman, Integrasi WhatsApp, Animasi Framer Motion..."
-              className="w-full px-3 py-2 border rounded-xl text-sm outline-none focus:border-blue-500 bg-white"
-              rows={3}
-            ></textarea>
-            <p className="text-[10px] text-gray-400 mt-1 italic">*Opsional, hanya untuk catatan internal.</p>
-          </div>
-
-          <button type="submit" disabled={isSubmitting} className="w-full py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition disabled:bg-slate-300 disabled:cursor-not-allowed mt-2">
-            {isSubmitting ? "Memproses..." : editData ? "Update Katalog Harga" : "Simpan ke Katalog"}
-          </button>
-        </form>
-      </div>
-    </div>
+        <Field label="Deskripsi / cakupan fitur" htmlFor="pricelist-description" hint="Opsional, hanya untuk catatan internal.">
+          <textarea id="pricelist-description" {...register("description")} rows={3} className={textareaClass()} placeholder="Misal: Maks 5 halaman, integrasi WhatsApp, animasi Framer Motion…" />
+        </Field>
+      </form>
+    </Modal>
   );
 }

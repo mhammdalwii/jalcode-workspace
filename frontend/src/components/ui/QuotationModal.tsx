@@ -1,9 +1,10 @@
 import { useState, useRef } from "react";
-import { X, Plus, Trash2, Printer, FileText, Server } from "lucide-react";
+import { Plus, Trash2, Printer, FileText, Server, Eye } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import QuotationDocument from "@/components/pdf/QuotationDocument";
 import CurrencyInput from "@/components/ui/CurrencyInput";
 import { Project } from "@/types";
+import { Button, Field, FormSection, IconButton, Modal, cn, inputClass, rupiah, textareaClass } from "@/components/ui/kit";
 
 interface QuotationModalProps {
   isOpen: boolean;
@@ -23,7 +24,7 @@ export default function QuotationModal({ isOpen, onClose, project }: QuotationMo
     description: "",
     tech: "Next.js, Tailwind CSS, Golang",
     maintenance: 3,
-    includesDomainHosting: true, // 🚀 BARU: State default untuk Domain & Hosting
+    includesDomainHosting: true, // State default untuk Domain & Hosting
   });
 
   const [items, setItems] = useState([
@@ -33,72 +34,82 @@ export default function QuotationModal({ isOpen, onClose, project }: QuotationMo
 
   if (!isOpen || !project) return null;
 
+  const totalCost = items.reduce((acc, it) => acc + (Number(it.cost) || 0), 0);
+
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full h-[90vh] flex flex-col overflow-hidden">
-        <div className="p-4 border-b flex justify-between items-center bg-gray-50">
-          <h3 className="font-bold flex items-center gap-2 text-gray-800">
-            <FileText className="text-blue-600" /> Draft Penawaran Proyek
-          </h3>
-          <button onClick={onClose} className="p-2 hover:bg-gray-200 rounded-full">
-            <X size={20} />
-          </button>
-        </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      icon={FileText}
+      size="2xl"
+      title="Draft penawaran proyek"
+      description={`Quotation untuk ${project.title}`}
+      bodyClassName="p-0!"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Batal
+          </Button>
+          <Button icon={Printer} onClick={handlePrint}>
+            Cetak / Simpan PDF
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 lg:h-[calc(88dvh-8.5rem)] lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        {/* FORM */}
+        <div className="space-y-8 px-5 py-5 sm:px-6 lg:overflow-y-auto lg:border-r lg:border-slate-100">
+          <FormSection title="Ruang lingkup">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Layanan utama" htmlFor="qt-service">
+                <input id="qt-service" value={scope.service} onChange={(e) => setScope({ ...scope, service: e.target.value })} className={inputClass()} />
+              </Field>
+              <Field label="Masa garansi (bulan)" htmlFor="qt-maintenance">
+                <input id="qt-maintenance" type="number" value={scope.maintenance} onChange={(e) => setScope({ ...scope, maintenance: Number(e.target.value) })} className={inputClass()} />
+              </Field>
+            </div>
+            <Field label="Teknologi" htmlFor="qt-tech">
+              <input id="qt-tech" value={scope.tech} onChange={(e) => setScope({ ...scope, tech: e.target.value })} className={inputClass()} />
+            </Field>
+            <Field label="Deskripsi pekerjaan" htmlFor="qt-description">
+              <textarea id="qt-description" value={scope.description} onChange={(e) => setScope({ ...scope, description: e.target.value })} className={textareaClass()} rows={2}></textarea>
+            </Field>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">Layanan Utama</label>
-              <input value={scope.service} onChange={(e) => setScope({ ...scope, service: e.target.value })} className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">Teknologi</label>
-              <input value={scope.tech} onChange={(e) => setScope({ ...scope, tech: e.target.value })} className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">Deskripsi Pekerjaan</label>
-              <textarea value={scope.description} onChange={(e) => setScope({ ...scope, description: e.target.value })} className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" rows={2}></textarea>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">Masa Garansi (Bulan)</label>
-              <input type="number" value={scope.maintenance} onChange={(e) => setScope({ ...scope, maintenance: Number(e.target.value) })} className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
-            </div>
-          </div>
-
-          {/* 🚀 BARU: TOGGLE DOMAIN & HOSTING */}
-          <div
-            className="flex items-center gap-3 bg-blue-50/50 p-4 rounded-xl border border-blue-100 transition-colors hover:bg-blue-50 cursor-pointer"
-            onClick={() => setScope({ ...scope, includesDomainHosting: !scope.includesDomainHosting })}
-          >
-            <div className={`p-2 rounded-lg ${scope.includesDomainHosting ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-500"}`}>
-              <Server size={18} />
-            </div>
-            <div className="flex-1 select-none">
-              <h4 className="text-sm font-bold text-gray-800">Sertakan Biaya Domain & Hosting</h4>
-              <p className="text-xs text-gray-500">Tampilkan catatan bahwa harga sudah termasuk server & domain 1 tahun.</p>
-            </div>
-            <div className="relative">
+            {/* TOGGLE DOMAIN & HOSTING */}
+            <div
+              className={cn(
+                "flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition",
+                scope.includesDomainHosting ? "border-primary/30 bg-primary/[0.04]" : "border-slate-200 bg-surface hover:bg-slate-50",
+              )}
+              onClick={() => setScope({ ...scope, includesDomainHosting: !scope.includesDomainHosting })}
+            >
+              <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", scope.includesDomainHosting ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}>
+                <Server size={16} />
+              </span>
+              <div className="min-w-0 flex-1 select-none">
+                <p className="text-sm font-medium text-slate-900">Sertakan biaya domain & hosting</p>
+                <p className="text-xs text-slate-500">Tampilkan catatan bahwa harga sudah termasuk server & domain 1 tahun.</p>
+              </div>
               <input
                 type="checkbox"
+                aria-label="Sertakan biaya domain & hosting"
                 checked={scope.includesDomainHosting}
                 onChange={(e) => setScope({ ...scope, includesDomainHosting: e.target.checked })}
-                className="w-5 h-5 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 cursor-pointer pointer-events-none"
+                className="pointer-events-none h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-primary"
               />
             </div>
-          </div>
+          </FormSection>
 
-          <div>
-            <label className="block text-xs font-bold text-gray-500 mb-2 uppercase">Rincian Biaya & Spesifikasi</label>
+          <FormSection title="Rincian biaya & spesifikasi">
             <div className="space-y-3">
               {items.map((item, idx) => (
-                <div key={idx} className="flex gap-2 items-start bg-slate-50 p-3 rounded-xl border border-slate-100">
-                  <div className="flex-1">
+                <div key={idx} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface text-xs font-semibold tabular-nums text-slate-500 ring-1 ring-slate-200">{idx + 1}</span>
                     <input
                       placeholder="Pekerjaan"
-                      className="w-full border-b border-slate-200 bg-transparent p-2 text-sm font-bold focus:outline-none mb-2"
+                      aria-label={`Pekerjaan ${idx + 1}`}
+                      className={cn(inputClass(), "font-medium")}
                       value={item.description}
                       onChange={(e) => {
                         const newItems = [...items];
@@ -106,71 +117,74 @@ export default function QuotationModal({ isOpen, onClose, project }: QuotationMo
                         setItems(newItems);
                       }}
                     />
-                    <textarea
-                      placeholder="Spesifikasi Fitur (Gunakan Enter untuk baris baru)"
-                      rows={2}
-                      className="w-full border rounded-lg p-2 text-sm mb-2"
-                      value={item.features}
-                      onChange={(e) => {
-                        const newItems = [...items];
-                        newItems[idx].features = e.target.value;
-                        setItems(newItems);
-                      }}
-                    ></textarea>
-                    <div className="flex gap-4">
-                      <div className="w-1/2">
-                        <p className="text-[10px] text-gray-400 font-bold uppercase mb-1">Durasi (Hari)</p>
-                        <input
-                          type="number"
-                          className="w-full border rounded-lg p-2 text-sm"
-                          value={item.duration}
-                          onChange={(e) => {
-                            const newItems = [...items];
-                            newItems[idx].duration = e.target.value;
-                            setItems(newItems);
-                          }}
-                        />
-                      </div>
-                      <div className="w-1/2">
-                        <p className="text-[10px] text-gray-400 font-bold uppercase mb-1">Biaya (Rp)</p>
-                        <CurrencyInput
-                          placeholder="Biaya (Rp)"
-                          className="w-full border rounded-lg p-2 text-sm font-mono font-bold text-blue-600 outline-blue-500"
-                          value={item.cost}
-                          onChange={(val) => {
-                            const newItems = [...items];
-                            newItems[idx].cost = val;
-                            setItems(newItems);
-                          }}
-                        />
-                      </div>
-                    </div>
+                    <IconButton icon={Trash2} label="Hapus item" tone="danger" onClick={() => setItems(items.filter((_, i) => i !== idx))} />
                   </div>
-                  <button onClick={() => setItems(items.filter((_, i) => i !== idx))} className="text-slate-300 hover:text-red-500 pt-2 transition">
-                    <Trash2 size={20} />
-                  </button>
+                  <textarea
+                    placeholder="Spesifikasi fitur (gunakan Enter untuk baris baru)"
+                    aria-label={`Spesifikasi fitur ${idx + 1}`}
+                    rows={2}
+                    className={cn(textareaClass(), "min-h-[64px]")}
+                    value={item.features}
+                    onChange={(e) => {
+                      const newItems = [...items];
+                      newItems[idx].features = e.target.value;
+                      setItems(newItems);
+                    }}
+                  ></textarea>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Durasi (hari)" htmlFor={`qt-item-${idx}-duration`}>
+                      <input
+                        id={`qt-item-${idx}-duration`}
+                        type="number"
+                        className={inputClass()}
+                        value={item.duration}
+                        onChange={(e) => {
+                          const newItems = [...items];
+                          newItems[idx].duration = e.target.value;
+                          setItems(newItems);
+                        }}
+                      />
+                    </Field>
+                    <Field label="Biaya (Rp)">
+                      <CurrencyInput
+                        placeholder="Biaya (Rp)"
+                        className={cn(inputClass(), "font-semibold tabular-nums")}
+                        value={item.cost}
+                        onChange={(val) => {
+                          const newItems = [...items];
+                          newItems[idx].cost = val;
+                          setItems(newItems);
+                        }}
+                      />
+                    </Field>
+                  </div>
                 </div>
               ))}
-              <button onClick={() => setItems([...items, { description: "", features: "", duration: "0", cost: 0 }])} className="flex items-center gap-1 text-xs font-bold text-blue-600 px-2 mt-2 hover:text-blue-700 transition">
-                <Plus size={14} /> Tambah Item
-              </button>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <Button variant="secondary" size="sm" icon={Plus} onClick={() => setItems([...items, { description: "", features: "", duration: "0", cost: 0 }])}>
+                Tambah item
+              </Button>
+              <p className="text-sm text-slate-500">
+                Total <span className="font-semibold tabular-nums text-slate-900">{rupiah(totalCost)}</span>
+              </p>
+            </div>
+          </FormSection>
+        </div>
+
+        {/* PRATINJAU DOKUMEN (juga sumber cetak) */}
+        <div className="flex min-h-0 flex-col bg-slate-100 lg:overflow-hidden">
+          <div className="flex shrink-0 items-center gap-2 border-b border-slate-200/70 px-5 py-2.5 text-xs font-medium text-slate-500 sm:px-6">
+            <Eye size={14} /> Pratinjau dokumen
+            <span className="ml-auto rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200">A4</span>
+          </div>
+          <div className="flex-1 overflow-auto p-4 sm:p-6">
+            <div className="light-scope mx-auto w-fit overflow-hidden rounded-sm bg-surface shadow-lg ring-1 ring-slate-200 [zoom:0.42] sm:[zoom:0.7] lg:[zoom:0.6] xl:[zoom:0.78]">
+              <QuotationDocument ref={printRef} project={project} items={items} scope={scope} />
             </div>
           </div>
         </div>
-
-        <div className="p-4 border-t bg-gray-50 flex justify-end gap-3">
-          <button onClick={onClose} className="px-4 py-2 text-sm font-medium hover:bg-gray-200 rounded-lg transition">
-            Batal
-          </button>
-          <button onClick={handlePrint} className="px-6 py-2 bg-blue-600 text-white rounded-lg font-bold flex items-center gap-2 hover:bg-blue-700 shadow-md transition">
-            <Printer size={18} /> Cetak PDF
-          </button>
-        </div>
-
-        <div className="hidden">
-          <QuotationDocument ref={printRef} project={project} items={items} scope={scope} />
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }

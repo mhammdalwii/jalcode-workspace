@@ -3,8 +3,10 @@ package main
 import (
 	"jalcode-api/config"
 	"jalcode-api/docs"
+	"jalcode-api/middleware"
 	"jalcode-api/models"
 	"jalcode-api/routes"
+	"jalcode-api/utils"
 	"log"
 	"net/http"
 	"os"
@@ -29,6 +31,7 @@ import (
 func main() {
 	env := os.Getenv("APP_ENV") 
 
+
 	if env == "production" {
 		docs.SwaggerInfo.Host = "api.jalcode.id"
 		docs.SwaggerInfo.Schemes = []string{"https"}
@@ -40,6 +43,8 @@ func main() {
 	}
 
 	config.ConnectDatabase()
+	// Dicek setelah ConnectDatabase karena .env baru dimuat di sana (godotenv.Load).
+	checkJWTSecrets()
 	config.ConnectRedis()
 	log.Println("Memulai migrasi database...")
 	errMigrate := config.DB.AutoMigrate(
@@ -69,12 +74,25 @@ func main() {
 	} else {
 		log.Println("✅ MIGRASI DATABASE SUKSES!")
 	}
+
+	// Tugas lama hanya punya centang is_done: samakan ke kolom status yang baru.
+	config.DB.Exec("UPDATE tasks SET status = 'done', completed_at = COALESCE(completed_at, updated_at) WHERE is_done = true AND status <> 'done'")
 	config.DB.Exec("ALTER TABLE meeting_action_items DROP COLUMN IF EXISTS pic_id CASCADE;")
 	
 	var count int64
 	config.DB.Model(&models.TeamMember{}).Count(&count)
 	if count == 0 {
-		hashedPassword, _ := bcrypt.GenerateFromPassword([]byte("jalcode123"), bcrypt.DefaultCost)
+		// Password akun awal: dari env ADMIN_INITIAL_PASSWORD, atau dibuat acak dan dicetak sekali di log.
+		initialPassword := os.Getenv("ADMIN_INITIAL_PASSWORD")
+		if len(initialPassword) < 8 {
+			generated, err := utils.GenerateTempPassword(16)
+			if err != nil {
+				log.Fatal("💥 Gagal membuat password akun awal:", err)
+			}
+			initialPassword = generated
+			log.Println("🔑 Password sementara akun Founder awal:", initialPassword, "— segera ganti setelah login.")
+		}
+		hashedPassword, _ := bcrypt.GenerateFromPassword([]byte(initialPassword), bcrypt.DefaultCost)
 		
 		admin := models.TeamMember{
 			Name:     "Muhammad Alwi",
@@ -91,6 +109,9 @@ func main() {
 	}
 
 	r := gin.Default()
+	// Kompresi gzip untuk respons API (payload dashboard jauh lebih kecil di jaringan)
+	r.Use(middleware.Gzip())
+	r.Use(middleware.SecurityHeaders())
 	r.Static("/uploads", "./uploads")
 
 	r.Use(cors.New(cors.Config{
@@ -131,4 +152,20 @@ func main() {
 
 	//  server di port 8080
 	r.Run(":8080")
+}
+
+// checkJWTSecrets menghentikan server jika secret JWT tidak aman.
+func checkJWTSecrets() {
+	// Tanpa secret, token bisa ditandatangani dengan kunci kosong (mudah dipalsukan).
+	for _, key := range []string{"JWT_SECRET", "JWT_REFRESH_SECRET"} {
+		switch n := len(os.Getenv(key)); {
+		case n == 0:
+			log.Fatalf("💥 %s belum di-set. Server tidak dijalankan.", key)
+		case n < 32:
+			log.Printf("⚠️  %s terlalu pendek (%d karakter). Disarankan minimal 32 karakter acak.", key, n)
+		}
+	}
+	if os.Getenv("JWT_SECRET") == os.Getenv("JWT_REFRESH_SECRET") {
+		log.Fatal("💥 JWT_SECRET dan JWT_REFRESH_SECRET harus berbeda.")
+	}
 }

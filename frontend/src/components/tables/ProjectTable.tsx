@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Edit, Trash2 } from "lucide-react";
+import { FolderKanban, Pencil, Trash2 } from "lucide-react";
 import { Project } from "@/types";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import { AvatarStack, Badge, EmptyState, IconButton, statusTone, table, cn } from "@/components/ui/kit";
 
 interface ProjectTableProps {
   projects: Project[];
@@ -15,45 +16,61 @@ export default function ProjectTable({ projects, onEdit, onDelete, isAdmin }: Pr
 
   // Jika hasil filter kosong
   if (!projects || projects.length === 0) {
-    return <div className="p-8 text-center text-gray-500">Belum ada proyek yang sesuai dengan pencarian.</div>;
+    return <EmptyState icon={FolderKanban} title="Belum ada proyek" description="Belum ada proyek yang sesuai dengan pencarian." />;
   }
 
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-gray-50 text-gray-500 text-sm">
-              <th className="p-4 border-b font-medium">Nama Proyek</th>
-              <th className="p-4 border-b font-medium">Kategori</th>
-              <th className="p-4 border-b font-medium">Status</th>
-              <th className="p-4 border-b font-medium">PIC</th>
-              {isAdmin && <th className="p-4 border-b font-medium text-right">Aksi</th>}
+      <div className={table.wrap}>
+        <table className={table.root}>
+          <thead className={table.thead}>
+            <tr>
+              <th className={table.th}>Nama Proyek</th>
+              <th className={table.th}>Kategori</th>
+              <th className={table.th}>Status</th>
+              <th className={table.th}>PIC</th>
+              {isAdmin && <th className={`${table.th} text-right`}>Aksi</th>}
             </tr>
           </thead>
-          <tbody>
-            {projects.map((p) => (
-              <tr key={p.id} className="hover:bg-gray-50 transition border-b last:border-0">
-                <td className="p-4 font-medium text-gray-900">{p.title}</td>
-                <td className="p-4 text-gray-600">{p.category}</td>
-                <td className="p-4">
-                  <span className={`px-2 py-1 text-xs font-semibold rounded-full ${p.status === "Selesai" ? "bg-green-100 text-green-700" : p.status === "Proses" ? "bg-yellow-100 text-yellow-700" : "bg-gray-100 text-gray-700"}`}>
-                    {p.status}
-                  </span>
-                </td>
-                <td className="p-4 text-gray-600">{p.team_members?.map((member) => member.name).join(", ") || "-"}</td>
-                {isAdmin && (
-                  <td className="p-4 text-right flex justify-end gap-3">
-                    <button onClick={() => onEdit(p)} className="text-blue-600 hover:text-blue-800">
-                      <Edit size={18} />
-                    </button>
-                    <button onClick={() => setDeleteModalId(p.id)} className="text-red-600 hover:text-red-800">
-                      <Trash2 size={18} />
-                    </button>
+          <tbody className={table.tbody}>
+            {projects.map((p) => {
+              const memberNames = p.team_members?.map((member) => member.name) ?? [];
+              return (
+                <tr key={p.id} className={table.tr}>
+                  <td className={table.td}>
+                    <span className="font-medium text-slate-900">{p.title}</span>
                   </td>
-                )}
-              </tr>
-            ))}
+                  <td data-label="Kategori" className={table.td}>
+                    <Badge tone="indigo">{p.category}</Badge>
+                  </td>
+                  <td data-label="Status" className={table.td}>
+                    <Badge tone={statusTone(p.status)} dot>
+                      {p.status}
+                    </Badge>
+                  </td>
+                  <td data-label="PIC" className={cn(table.td, table.wide)}>
+                    {memberNames.length > 0 ? (
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <AvatarStack names={memberNames} />
+                        <span className="max-w-[220px] truncate text-sm text-slate-600" title={memberNames.join(", ")}>
+                          {memberNames.join(", ")}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-slate-400">-</span>
+                    )}
+                  </td>
+                  {isAdmin && (
+                    <td className={cn(table.td, table.actionsCell)}>
+                      <div className={table.actions}>
+                        <IconButton icon={Pencil} label="Edit proyek" tone="primary" onClick={() => onEdit(p)} />
+                        <IconButton icon={Trash2} label="Hapus proyek" tone="danger" onClick={() => setDeleteModalId(p.id)} />
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

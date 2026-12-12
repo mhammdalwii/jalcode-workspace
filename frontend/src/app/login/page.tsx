@@ -3,9 +3,17 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Cookies from "js-cookie";
-import { Eye, EyeOff } from "lucide-react";
+import { storeSessionTokens } from "@/utils/fetchApi";
+import { AlertCircle, ArrowRight, Briefcase, Eye, EyeOff, Loader2, Lock, Mail, Receipt, Users } from "lucide-react";
 import Image from "next/image";
 import logo from "@/assets/logo/logoRemove.png";
+import BrandMark from "@/components/ui/BrandMark";
+
+const HIGHLIGHTS = [
+  { icon: Briefcase, title: "Proyek & papan kanban", text: "Pantau progres pekerjaan klien dari antrean sampai selesai." },
+  { icon: Receipt, title: "Tagihan & dokumen", text: "Invoice, SPK, BAST, dan penawaran dalam beberapa klik." },
+  { icon: Users, title: "Tim & mentorship", text: "Kelola anggota, peran, dan peserta didik di satu tempat." },
+];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -33,83 +41,130 @@ export default function LoginPage() {
         throw new Error(data.error || "Gagal login, periksa kembali email & password!");
       }
 
-      Cookies.set("token", data.token, { expires: 1 / 24 });
-      Cookies.set("refresh_token", data.refresh_token, { expires: 7 });
-      Cookies.set("role", data.user.role, { expires: 1 });
+      storeSessionTokens(data.token, data.refresh_token);
+      // Role hanya untuk tampilan (sembunyikan tombol). Hak akses sebenarnya dicek backend dari token.
+      Cookies.set("role", data.user.role, { expires: 7, sameSite: "lax", secure: window.location.protocol === "https:" });
+      Cookies.set("user_id", String(data.user.id), { expires: 7, sameSite: "lax", secure: window.location.protocol === "https:" });
 
       router.replace("/dashboard");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
-      setError(err.message);
+      setError(err instanceof TypeError ? "Tidak dapat terhubung ke server. Periksa koneksi Anda." : err.message);
       setIsLoading(false);
     }
   };
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="max-w-md w-full p-8 bg-white rounded-xl shadow-lg">
-        <div className="text-center mb-8">
-          <div className="w-24 h-24 mx-auto mb-4 flex items-center justify-center overflow-hidden">
-            <Image src={logo} alt="Logo" width={100} height={100} loading="eager" />
-          </div>
+  const inputClass =
+    "block h-11 w-full rounded-xl border border-slate-200 bg-surface pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary/50 focus:ring-4 focus:ring-primary/10";
 
-          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Jalcode Workspace</h1>
-          <p className="text-gray-500 mt-2 text-sm">Masuk untuk mengelola operasional agensi</p>
+  return (
+    <div className="grid min-h-dvh bg-surface lg:grid-cols-2">
+      {/* PANEL BRAND (desktop) */}
+      <aside className="relative hidden overflow-hidden bg-[#0b1f5c] p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-primary/60 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-secondary/20 blur-3xl" />
+
+        <div className="relative flex items-center gap-3">
+          <BrandMark className="h-10 w-10" />
+          <span className="text-lg font-semibold tracking-tight">Jalcode Workspace</span>
         </div>
 
-        {error && <div className="mb-6 p-3 bg-red-50 border border-red-100 text-red-600 text-sm rounded-lg text-center font-medium animate-in fade-in">{error}</div>}
+        <div className="relative max-w-md">
+          <h2 className="text-4xl font-bold leading-tight tracking-tight">
+            Semua operasional agensi, <span className="text-secondary">satu workspace.</span>
+          </h2>
+          <ul className="mt-10 space-y-6">
+            {HIGHLIGHTS.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex gap-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+                  <Icon size={18} />
+                </span>
+                <div>
+                  <p className="font-semibold">{title}</p>
+                  <p className="mt-0.5 text-sm text-white/65">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
 
-        <form onSubmit={handleLogin} className="space-y-5">
-          <div>
-            <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">Email Address</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="block w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-black outline-none transition-all bg-gray-50/50 focus:bg-white"
-              placeholder="admin@jalcode.com"
-              required
-            />
+        <p className="relative text-xs text-white/45">© {new Date().getFullYear()} Jalcode. Sistem internal.</p>
+      </aside>
+
+      {/* FORM */}
+      <main className="flex items-center justify-center px-6 py-12">
+        <div className="w-full max-w-sm">
+          <div className="mb-8">
+            <Image src={logo} alt="Jalcode" width={72} height={72} loading="eager" className="-ml-2 mb-6 h-18 w-18 object-contain" />
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Masuk ke workspace</h1>
+            <p className="mt-1.5 text-sm text-slate-500">Gunakan akun tim Jalcode Anda untuk melanjutkan.</p>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">Password</label>
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="block w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-black pr-12 outline-none transition-all bg-gray-50/50 focus:bg-white"
-                placeholder="••••••••"
-                required
-              />
-              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 px-4 flex items-center text-gray-400 hover:text-gray-600 transition">
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
+          {error && (
+            <div role="alert" className="mb-5 flex animate-in items-start gap-2.5 rounded-xl border border-red-100 bg-red-50 px-3.5 py-3 text-sm text-red-700">
+              <AlertCircle size={16} className="mt-0.5 shrink-0" />
+              <span>{error}</span>
             </div>
-          </div>
+          )}
 
-          <div className="pt-2">
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-700">
+                Email
+              </label>
+              <div className="relative">
+                <Mail size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input id="email" type="email" autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} placeholder="nama@jalcode.com" required />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-slate-700">
+                Password
+              </label>
+              <div className="relative">
+                <Lock size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${inputClass} pr-11`}
+                  placeholder="Masukkan password"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                  className="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 transition hover:text-slate-700"
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+            </div>
+
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 px-4 border border-transparent rounded-xl shadow-lg shadow-blue-500/30 text-white font-bold bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-70 transition-all flex justify-center items-center gap-2"
+              className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-white shadow-lg shadow-primary/25 transition hover:bg-primary-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {isLoading ? (
                 <>
-                  <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  Memverifikasi...
+                  <Loader2 size={17} className="animate-spin" /> Memverifikasi…
                 </>
               ) : (
-                "Masuk ke Workspace"
+                <>
+                  Masuk <ArrowRight size={16} />
+                </>
               )}
             </button>
-          </div>
-        </form>
-      </div>
+          </form>
+
+          <p className="mt-8 text-center text-xs text-slate-400">Lupa password? Hubungi Admin atau Founder untuk reset akun.</p>
+        </div>
+      </main>
     </div>
   );
 }

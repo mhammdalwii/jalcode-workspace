@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Edit, Trash2, GraduationCap, User, BookOpen } from "lucide-react";
+import { Pencil, Trash2, GraduationCap, BookOpen } from "lucide-react";
 import { Mentee } from "@/types";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import { Avatar, Badge, EmptyState, IconButton, statusTone, table, cn } from "@/components/ui/kit";
 
 interface MenteeTableProps {
   mentees: Mentee[];
@@ -15,55 +16,60 @@ export default function MenteeTable({ mentees, onEdit, onDelete, isAdmin }: Ment
   const [deleteModalId, setDeleteModalId] = useState<number | null>(null);
 
   if (!mentees || mentees.length === 0) {
-    return <div className="p-8 text-center text-gray-500">Belum ada data peserta didik.</div>;
+    return <EmptyState icon={GraduationCap} title="Belum ada peserta" description="Belum ada data peserta didik." />;
   }
 
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-gray-50 text-gray-500 text-sm">
-              <th className="p-4 border-b font-medium">Nama Peserta</th>
-              <th className="p-4 border-b font-medium">Program Studi</th>
-              <th className="p-4 border-b font-medium">Status</th>
-              <th className="p-4 border-b font-medium">Mentor</th>
-              {isAdmin && <th className="p-4 border-b font-medium text-right">Aksi</th>}
+      <div className={table.wrap}>
+        <table className={table.root}>
+          <thead className={table.thead}>
+            <tr>
+              <th className={table.th}>Nama Peserta</th>
+              <th className={table.th}>Program Studi</th>
+              <th className={table.th}>Status</th>
+              <th className={table.th}>Mentor</th>
+              {isAdmin && <th className={`${table.th} text-right`}>Aksi</th>}
             </tr>
           </thead>
-          <tbody>
+          <tbody className={table.tbody}>
             {mentees.map((m) => (
-              <tr key={m.id} className="hover:bg-gray-50 transition border-b last:border-0">
-                <td className="p-4 font-medium text-gray-900 flex items-center gap-2">
-                  <User size={16} className="text-gray-400" />
-                  {m.name}
-                </td>
-                <td className="p-4 text-gray-600">
-                  <div className="flex items-center gap-2">
-                    <BookOpen size={16} className="text-indigo-400" />
-                    {m.program}
+              <tr key={m.id} className={table.tr}>
+                <td className={table.td}>
+                  <div className="flex items-center gap-3">
+                    <Avatar name={m.name} />
+                    <span className="font-medium text-slate-900">{m.name}</span>
                   </div>
                 </td>
-                <td className="p-4">
-                  <span className={`px-2 py-1 text-xs font-semibold rounded-full ${m.status === "Lulus" ? "bg-green-100 text-green-700" : m.status === "Drop Out" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}`}>{m.status}</span>
+                <td data-label="Program" className={table.td}>
+                  <div className="flex items-center gap-2">
+                    <BookOpen size={15} className="shrink-0 text-indigo-400" />
+                    <span className="text-slate-700">{m.program}</span>
+                  </div>
                 </td>
-                <td className="p-4 text-gray-600 flex items-center gap-2">
-                  <GraduationCap size={16} className="text-gray-400" />
-                  {m.mentor?.name || "-"}
+                <td data-label="Status" className={table.td}>
+                  <Badge tone={statusTone(m.status)} dot>
+                    {m.status}
+                  </Badge>
                 </td>
-                <td className="p-4 text-right">
-                  {isAdmin && (
-                    <div className="flex justify-end gap-3">
-                      <button onClick={() => onEdit(m)} className="text-blue-600 hover:text-blue-800">
-                        <Edit size={18} />
-                      </button>
-
-                      <button onClick={() => setDeleteModalId(m.id)} className="text-red-600 hover:text-red-800">
-                        <Trash2 size={18} />
-                      </button>
+                <td data-label="Mentor" className={table.td}>
+                  {m.mentor?.name ? (
+                    <div className="flex items-center gap-2.5">
+                      <Avatar name={m.mentor.name} size="sm" />
+                      <span className="text-slate-700">{m.mentor.name}</span>
                     </div>
+                  ) : (
+                    <span className="text-slate-400">-</span>
                   )}
                 </td>
+                {isAdmin && (
+                  <td className={cn(table.td, table.actionsCell)}>
+                    <div className={table.actions}>
+                      <IconButton icon={Pencil} label="Edit peserta" tone="primary" onClick={() => onEdit(m)} />
+                      <IconButton icon={Trash2} label="Hapus peserta" tone="danger" onClick={() => setDeleteModalId(m.id)} />
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

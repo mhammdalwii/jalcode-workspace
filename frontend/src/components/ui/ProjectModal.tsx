@@ -1,10 +1,12 @@
 import { useEffect } from "react";
-import Cookies from "js-cookie";
 import toast from "react-hot-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Check, FolderKanban } from "lucide-react";
 import { Client, Project, TeamMember, Category } from "@/types";
 import { projectSchema, ProjectFormValues } from "@/validations";
+import { Avatar, Button, Field, FormSection, Modal, cn, inputClass, selectClass } from "@/components/ui/kit";
+import { fetchWithAuth } from "@/utils/fetchApi";
 
 interface ProjectModalProps {
   isOpen: boolean;
@@ -78,9 +80,9 @@ export default function ProjectModal({ isOpen, onClose, onSuccess, teams, client
       const method = editData ? "PUT" : "POST";
       const payload = { ...data, client_id: data.client_id ? Number(data.client_id) : null };
 
-      const res = await fetch(url, {
+      const res = await fetchWithAuth(url, {
         method,
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${Cookies.get("token")}` },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
@@ -94,37 +96,47 @@ export default function ProjectModal({ isOpen, onClose, onSuccess, teams, client
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white p-6 rounded-xl shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-        <h3 className="text-xl font-bold mb-4 text-gray-900">{editData ? "Edit Proyek" : "Tambah Proyek Baru"}</h3>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 text-gray-800">
-          {/* NAMA & KLIEN (Tetap Sama) */}
-          <div>
-            <label className="block text-sm font-medium mb-1">Nama Proyek *</label>
-            <input type="text" {...register("title")} className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${errors.title ? "border-red-500 focus:ring-red-200" : "focus:ring-blue-200"}`} />
-            {errors.title && <p className="text-red-500 text-xs mt-1">{errors.title.message}</p>}
-          </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      locked={isSubmitting}
+      size="lg"
+      icon={FolderKanban}
+      title={editData ? "Edit proyek" : "Tambah proyek baru"}
+      description="Detail proyek, klien, dan anggota tim yang bertanggung jawab."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            Batal
+          </Button>
+          <Button type="submit" form="project-form" loading={isSubmitting}>
+            {editData ? "Simpan perubahan" : "Tambah proyek"}
+          </Button>
+        </>
+      }
+    >
+      <form id="project-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <FormSection title="Informasi proyek">
+          <Field label="Nama proyek" htmlFor="project-title" required error={errors.title?.message}>
+            <input id="project-title" type="text" autoFocus {...register("title")} className={inputClass(!!errors.title)} placeholder="Misal: Website Company Profile PT Contoh" />
+          </Field>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Perusahaan / Klien</label>
-            <select {...register("client_id")} className="w-full px-3 py-2 border rounded-lg text-black bg-white focus:outline-none focus:ring-2 focus:ring-blue-200">
-              <option value="">-- Proyek Internal (Tanpa Klien) --</option>
+          <Field label="Perusahaan / klien" htmlFor="project-client" hint="Kosongkan untuk proyek internal.">
+            <select id="project-client" {...register("client_id")} className={selectClass()}>
+              <option value="">Proyek internal (tanpa klien)</option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.company} - {c.name}
                 </option>
               ))}
             </select>
-          </div>
+          </Field>
 
-          <div className="flex gap-4">
-            <div className="flex-1">
-              <label className="block text-sm font-medium mb-1">Kategori *</label>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Kategori" htmlFor="project-category" required error={errors.category?.message}>
               {/* 🚀 SELECT KATEGORI DINAMIS */}
-              <select {...register("category")} className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-200">
+              <select id="project-category" {...register("category")} className={selectClass(!!errors.category)}>
                 {categories.length === 0 && <option value="">Belum ada kategori</option>}
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.name}>
@@ -132,46 +144,49 @@ export default function ProjectModal({ isOpen, onClose, onSuccess, teams, client
                   </option>
                 ))}
               </select>
-              {errors.category && <p className="text-red-500 text-xs mt-1">{errors.category.message}</p>}
-            </div>
-            <div className="flex-1">
-              <label className="block text-sm font-medium mb-1">Status</label>
-              <select {...register("status")} className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-200">
+            </Field>
+            <Field label="Status" htmlFor="project-status">
+              <select id="project-status" {...register("status")} className={selectClass()}>
                 <option value="Antrean">Antrean</option>
                 <option value="Proses">Proses</option>
                 <option value="Revisi">Revisi</option>
                 <option value="Selesai">Selesai</option>
               </select>
-            </div>
+            </Field>
           </div>
+        </FormSection>
 
-          {/* ... (SISA KODE PIC & TOMBOL TETAP SAMA) ... */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Pilih Anggota Tim (Bisa lebih dari 1) *</label>
-            <div className="max-h-40 overflow-y-auto border rounded-lg p-2 space-y-2 bg-gray-50/50">
-              {teams.map((t) => (
-                <label key={t.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-gray-100 cursor-pointer border border-transparent hover:border-gray-200 transition-colors">
-                  <input type="checkbox" checked={selectedPICs.includes(t.id)} onChange={() => handleTogglePIC(t.id)} className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500" />
-                  <div className="flex flex-col">
-                    <span className="text-sm font-semibold text-gray-800">{t.name}</span>
-                    <span className="text-[10px] text-gray-500 uppercase tracking-wider">{t.role}</span>
-                  </div>
-                </label>
-              ))}
-            </div>
-            {errors.team_member_ids && <p className="text-red-500 text-xs mt-1">{errors.team_member_ids.message}</p>}
-          </div>
-
-          <div className="flex gap-3 mt-6">
-            <button type="button" onClick={onClose} className="flex-1 py-2 border rounded-lg hover:bg-gray-50">
-              Batal
-            </button>
-            <button type="submit" disabled={isSubmitting} className="flex-1 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
-              {isSubmitting ? "Menyimpan..." : "Simpan"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <FormSection title="Tim proyek" description="Pilih satu atau lebih anggota tim sebagai PIC.">
+          <Field label={`Anggota tim${selectedPICs.length > 0 ? ` (${selectedPICs.length} dipilih)` : ""}`} required error={errors.team_member_ids?.message}>
+            {teams.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-sm text-slate-500">Belum ada anggota tim.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {teams.map((t) => {
+                  const active = selectedPICs.includes(t.id);
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleTogglePIC(t.id)}
+                      title={t.role}
+                      className={cn(
+                        "inline-flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm font-medium transition",
+                        active ? "border-primary bg-primary/[0.07] text-primary" : "border-slate-200 bg-surface text-slate-700 hover:border-slate-300 hover:bg-slate-50",
+                      )}
+                    >
+                      <Avatar name={t.name} size="xs" />
+                      <span className="max-w-[160px] truncate">{t.name}</span>
+                      {active && <Check size={14} className="-mr-1" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </Field>
+        </FormSection>
+      </form>
+    </Modal>
   );
 }

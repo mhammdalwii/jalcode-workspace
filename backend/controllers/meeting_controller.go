@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"jalcode-api/config"
+	"jalcode-api/middleware"
 	"jalcode-api/dto"
 	"jalcode-api/models"
 	"net/http"
@@ -157,6 +158,12 @@ func ToggleActionItem(c *gin.Context) {
 	
 	if err := config.DB.First(&actionItem, actionID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Action Item tidak ditemukan"})
+		return
+	}
+
+	// Member hanya boleh mencentang tugas yang PIC-nya dia sendiri
+	if !isAdmin(c) && !isActionItemPIC(actionItem.ID, middleware.CurrentUserID(c)) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya PIC atau Admin yang dapat mengubah tugas ini"})
 		return
 	}
 

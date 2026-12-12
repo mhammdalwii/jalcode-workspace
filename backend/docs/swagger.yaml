@@ -51,16 +51,25 @@ definitions:
     type: object
   dto.ContentRequest:
     properties:
+      asset_url:
+        type: string
       notes:
         type: string
       pic_ids:
         items:
           type: integer
         type: array
+      pillar:
+        type: string
       platform:
+        items:
+          type: string
+        type: array
+      priority:
         type: string
       publish_date:
-        description: 'Format: YYYY-MM-DD'
+        type: string
+      start_date:
         type: string
       status:
         type: string
@@ -68,20 +77,41 @@ definitions:
         type: string
     required:
     - pic_ids
+    - pillar
     - platform
+    - priority
     - status
     - title
+    type: object
+  dto.InvoiceItemRequest:
+    properties:
+      description:
+        type: string
+      price:
+        type: number
+      quantity:
+        type: integer
+      total:
+        type: number
+    required:
+    - description
+    - price
+    - quantity
+    - total
     type: object
   dto.InvoiceRequest:
     properties:
       amount:
         type: number
       due_date:
-        description: 'Format: YYYY-MM-DD'
         type: string
       issue_date:
-        description: 'Format: YYYY-MM-DD'
         type: string
+      items:
+        description: "\U0001F680 ARRAY ITEM DARI FRONTEND"
+        items:
+          $ref: '#/definitions/dto.InvoiceItemRequest'
+        type: array
       notes:
         type: string
       project_id:
@@ -123,6 +153,21 @@ definitions:
     - program
     - status
     type: object
+  dto.PricelistRequest:
+    properties:
+      category:
+        type: string
+      description:
+        type: string
+      price:
+        type: number
+      service_name:
+        type: string
+    required:
+    - category
+    - price
+    - service_name
+    type: object
   dto.ProjectRequest:
     properties:
       category:
@@ -150,7 +195,7 @@ definitions:
       name:
         type: string
       password:
-        minLength: 6
+        minLength: 8
         type: string
       role:
         type: string
@@ -162,9 +207,16 @@ definitions:
     type: object
   dto.TaskRequest:
     properties:
+      assignee_id:
+        type: integer
+      description:
+        type: string
+      due_date:
+        type: string
       project_id:
         type: integer
       title:
+        maxLength: 200
         type: string
     required:
     - project_id
@@ -174,6 +226,8 @@ definitions:
     properties:
       is_done:
         type: boolean
+      status:
+        type: string
     type: object
   dto.TeamMemberRequest:
     properties:
@@ -342,6 +396,8 @@ paths:
           schema:
             additionalProperties: true
             type: object
+      security:
+      - BearerAuth: []
       summary: Register member baru
       tags:
       - Auth
@@ -739,6 +795,17 @@ paths:
       summary: Update status pembayaran
       tags:
       - Invoices
+  /api/invoices/{id}/profit:
+    post:
+      consumes:
+      - application/json
+      description: Menyimpan riwayat pembagian komisi ke tim
+      produces:
+      - application/json
+      responses: {}
+      summary: Simpan Profit Sharing
+      tags:
+      - Invoices
   /api/mentees:
     get:
       description: Menampilkan daftar semua mentee beserta mentornya
@@ -830,6 +897,82 @@ paths:
       summary: Update data peserta didik
       tags:
       - Mentorship
+  /api/pricelists/:
+    post:
+      consumes:
+      - application/json
+      description: Menambahkan item layanan dan harga standar ke dalam pricelist
+      parameters:
+      - description: Data Pricelist
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PricelistRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Tambah katalog harga baru
+      tags:
+      - Pricelists
+  /api/pricelists/{id}:
+    delete:
+      description: Menghapus item dari pricelist
+      parameters:
+      - description: ID Pricelist
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Hapus katalog harga
+      tags:
+      - Pricelists
+    put:
+      consumes:
+      - application/json
+      description: Memperbarui nominal harga atau detail layanan di pricelist
+      parameters:
+      - description: ID Pricelist
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Data Update
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PricelistRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update katalog harga
+      tags:
+      - Pricelists
   /api/projects/:
     get:
       description: Mendapatkan daftar semua proyek beserta PIC, Klien, Tugas, dan
@@ -893,6 +1036,29 @@ paths:
       summary: Hapus proyek
       tags:
       - Projects
+    get:
+      description: Mendapatkan satu proyek lengkap dengan PIC, klien, tugas, dan lampiran.
+        Dipakai panel detail proyek agar daftar proyek di dashboard tidak perlu membawa
+        tugas & lampiran.
+      parameters:
+      - description: ID Proyek
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Ambil detail satu proyek
+      tags:
+      - Projects
     put:
       consumes:
       - application/json
@@ -951,11 +1117,50 @@ paths:
       summary: Upload file ke proyek
       tags:
       - Attachments
-  /api/tasks/:
+  /api/projects/{id}/requirement:
+    get:
+      description: Mengambil detail Project Brief berdasarkan ID Proyek
+      responses: {}
+      summary: Ambil Analisis Kebutuhan
+      tags:
+      - Requirements
+    post:
+      description: Menyimpan baru (Create) atau memperbarui (Update) data Project
+        Brief
+      responses: {}
+      summary: Simpan / Perbarui Analisis Kebutuhan
+      tags:
+      - Requirements
+  /api/tasks:
+    get:
+      description: 'Semua tugas beserta proyek, penanggung jawab, dan pemberi tugas.
+        Filter opsional: project_id, assignee_id, status.'
+      parameters:
+      - description: ID Proyek
+        in: query
+        name: project_id
+        type: integer
+      - description: ID Penanggung jawab
+        in: query
+        name: assignee_id
+        type: integer
+      - description: todo | in_progress | review | done
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses: {}
+      security:
+      - BearerAuth: []
+      summary: Daftar tugas lintas proyek
+      tags:
+      - Tasks
     post:
       consumes:
       - application/json
-      description: Menambahkan to-do list ke dalam proyek tertentu
+      description: Membuat tugas di proyek dan (opsional) menugaskannya ke anggota
+        tim.
       parameters:
       - description: Data Tugas
         in: body
@@ -965,51 +1170,65 @@ paths:
           $ref: '#/definitions/dto.TaskRequest'
       produces:
       - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            additionalProperties: true
-            type: object
+      responses: {}
       security:
       - BearerAuth: []
-      summary: Tambah tugas baru ke proyek
+      summary: Tambah tugas
       tags:
       - Tasks
   /api/tasks/{id}:
     delete:
-      description: Menghapus tugas dari to-do list
       parameters:
       - description: ID Tugas
         in: path
         name: id
         required: true
-        type: string
+        type: integer
       produces:
       - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
+      responses: {}
       security:
       - BearerAuth: []
       summary: Hapus tugas
+      tags:
+      - Tasks
+    put:
+      consumes:
+      - application/json
+      description: Mengubah judul, deskripsi, penanggung jawab, atau tenggat tugas.
+      parameters:
+      - description: ID Tugas
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Data Tugas
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.TaskRequest'
+      produces:
+      - application/json
+      responses: {}
+      security:
+      - BearerAuth: []
+      summary: Edit tugas
       tags:
       - Tasks
   /api/tasks/{id}/status:
     patch:
       consumes:
       - application/json
-      description: Mengubah status tugas menjadi selesai (true) atau belum (false)
+      description: 'Status: todo | in_progress | review | done. "done" hanya oleh
+        Admin/pemberi tugas.'
       parameters:
       - description: ID Tugas
         in: path
         name: id
         required: true
-        type: string
-      - description: Status Tugas
+        type: integer
+      - description: Status baru
         in: body
         name: body
         required: true
@@ -1017,15 +1236,10 @@ paths:
           $ref: '#/definitions/dto.TaskStatusRequest'
       produces:
       - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
+      responses: {}
       security:
       - BearerAuth: []
-      summary: Update status tugas (Centang)
+      summary: Ubah status tugas
       tags:
       - Tasks
   /api/teams:
@@ -1123,8 +1337,9 @@ paths:
       - Teams
   /api/teams/{id}/reset-password:
     put:
-      description: Mereset password anggota tim menjadi default "jalcode123" (Hanya
-        Admin)
+      description: |-
+        Mereset password anggota tim menjadi password sementara acak (Hanya Admin/Founder).
+        Password sementara hanya dikirim sekali di respons ini; sesi lama anggota ikut dikeluarkan.
       produces:
       - application/json
       responses: {}

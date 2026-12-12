@@ -43,11 +43,33 @@ export interface Mentee {
   };
 }
 
+export type TaskStatus = "todo" | "in_progress" | "review" | "done";
+
+/** Ringkasan anggota yang ikut dikirim bersama tugas. */
+export interface TaskPerson {
+  id: number;
+  name: string;
+  role?: string;
+}
+
 export interface Task {
   id: number;
   project_id: number;
+  /** Hanya ada di daftar lintas proyek (GET /api/tasks). */
+  project?: { id: number; title: string; status: string };
   title: string;
+  description?: string;
+  status: TaskStatus;
+  /** Kompatibilitas lama: selalu sama dengan status === "done". */
   is_done: boolean;
+  assignee_id?: number | null;
+  assignee?: TaskPerson | null;
+  created_by_id?: number | null;
+  created_by?: TaskPerson | null;
+  due_date?: string | null;
+  completed_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface Attachment {
@@ -92,6 +114,8 @@ export interface ContentPlan {
   publish_date: string | null;
   pics: TeamMember[];
   notes: string;
+  /** Pembuat konten (null untuk data lama). */
+  created_by_id?: number | null;
   created_at: string;
 }
 

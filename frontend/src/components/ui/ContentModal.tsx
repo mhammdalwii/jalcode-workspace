@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { X, Check, Link } from "lucide-react";
+import { Check, Link, Megaphone } from "lucide-react";
 import toast from "react-hot-toast";
-import Cookies from "js-cookie";
 import { ContentPlan, TeamMember } from "@/types";
+import { Avatar, Button, Field, FormSection, Modal, cn, inputClass, selectClass, textareaClass } from "@/components/ui/kit";
+import { fetchWithAuth } from "@/utils/fetchApi";
 
 interface ContentModalProps {
   isOpen: boolean;
@@ -13,6 +14,12 @@ interface ContentModalProps {
 }
 
 const PLATFORM_OPTIONS = ["Instagram", "TikTok", "LinkedIn", "Blog SEO", "YouTube", "Twitter", "Facebook"];
+
+const chipClass = (active: boolean) =>
+  cn(
+    "inline-flex items-center gap-1.5 rounded-full border text-sm font-medium transition",
+    active ? "border-primary bg-primary/[0.07] text-primary" : "border-slate-200 bg-surface text-slate-700 hover:border-slate-300 hover:bg-slate-50",
+  );
 
 export default function ContentModal({ isOpen, onClose, onSuccess, editData, teams }: ContentModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -61,8 +68,6 @@ export default function ContentModal({ isOpen, onClose, onSuccess, editData, tea
     }
   }, [isOpen, editData]);
 
-  if (!isOpen) return null;
-
   const togglePic = (id: number) => {
     setFormData((prev) => ({
       ...prev,
@@ -92,9 +97,9 @@ export default function ContentModal({ isOpen, onClose, onSuccess, editData, tea
       const url = editData ? `${process.env.NEXT_PUBLIC_API_URL}/api/contents/${editData.id}` : `${process.env.NEXT_PUBLIC_API_URL}/api/contents/`;
       const method = editData ? "PUT" : "POST";
 
-      const res = await fetch(url, {
+      const res = await fetchWithAuth(url, {
         method,
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${Cookies.get("token")}` },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
 
@@ -103,6 +108,7 @@ export default function ContentModal({ isOpen, onClose, onSuccess, editData, tea
       toast.success(`Konten berhasil ${editData ? "diperbarui" : "ditambahkan"}!`);
       onSuccess();
       onClose();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -110,152 +116,127 @@ export default function ContentModal({ isOpen, onClose, onSuccess, editData, tea
     }
   };
 
-  return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex justify-center items-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
-          <h2 className="text-lg font-bold text-gray-800">{editData ? "Edit Rencana Konten" : "Tambah Ide Konten Baru"}</h2>
-          <button onClick={onClose} className="p-2 text-gray-400 hover:text-red-500 rounded-full hover:bg-red-50 transition">
-            <X size={20} />
-          </button>
-        </div>
+  const dateInvalid = !!(formData.start_date && formData.publish_date && new Date(formData.start_date) > new Date(formData.publish_date));
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
-          <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
-              Judul / Topik Konten <span className="text-red-500">*</span>
-            </label>
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      locked={isSubmitting}
+      size="lg"
+      icon={Megaphone}
+      title={editData ? "Edit rencana konten" : "Tambah ide konten"}
+      description="Rencanakan topik, platform, jadwal, dan PIC konten."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            Batal
+          </Button>
+          <Button type="submit" form="content-form" loading={isSubmitting}>
+            {editData ? "Simpan perubahan" : "Simpan konten"}
+          </Button>
+        </>
+      }
+    >
+      <form id="content-form" onSubmit={handleSubmit} className="space-y-6">
+        <FormSection title="Konten">
+          <Field label="Judul / topik konten" htmlFor="content-title" required>
             <input
+              id="content-title"
               required
+              autoFocus
               type="text"
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-200 rounded-xl focus:border-blue-500 outline-none text-sm bg-white"
+              className={inputClass()}
               placeholder="Misal: 5 Tips Optimasi SEO Next.js"
             />
-          </div>
+          </Field>
 
           {/* 🚀 PLATFORM BISA PILIH BANYAK */}
-          <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-2">
-              Platform Distribusi <span className="text-red-500">*</span>
-            </label>
+          <Field label="Platform distribusi" required hint="Bisa pilih lebih dari satu.">
             <div className="flex flex-wrap gap-2">
               {PLATFORM_OPTIONS.map((plat) => {
                 const isSelected = formData.platform.includes(plat);
                 return (
-                  <button
-                    key={plat}
-                    type="button"
-                    onClick={() => togglePlatform(plat)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border ${isSelected ? "bg-blue-100 text-blue-700 border-blue-300 shadow-sm" : "bg-white text-gray-500 border-gray-200 hover:bg-gray-50"}`}
-                  >
+                  <button key={plat} type="button" aria-pressed={isSelected} onClick={() => togglePlatform(plat)} className={cn(chipClass(isSelected), "px-3 py-1.5")}>
+                    {isSelected && <Check size={14} />}
                     {plat}
                   </button>
                 );
               })}
             </div>
-          </div>
+          </Field>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Pilar Konten</label>
-              <select value={formData.pillar} onChange={(e) => setFormData({ ...formData, pillar: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl outline-none text-sm bg-white">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Pilar konten" htmlFor="content-pillar">
+              <select id="content-pillar" value={formData.pillar} onChange={(e) => setFormData({ ...formData, pillar: e.target.value })} className={selectClass()}>
                 <option value="Edukasi">Edukasi & Tips</option>
                 <option value="Portofolio Proyek">Portofolio Proyek</option>
                 <option value="Hard Selling">Hard Selling</option>
                 <option value="Behind the Scene">Behind the Scene</option>
                 <option value="Artikel SEO">Artikel SEO</option>
               </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Prioritas</label>
-              <select value={formData.priority} onChange={(e) => setFormData({ ...formData, priority: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl outline-none text-sm bg-white">
-                <option value="Tinggi">Tinggi 🔴</option>
-                <option value="Sedang">Sedang 🟡</option>
-                <option value="Rendah">Rendah 🟢</option>
+            </Field>
+            <Field label="Prioritas" htmlFor="content-priority">
+              <select id="content-priority" value={formData.priority} onChange={(e) => setFormData({ ...formData, priority: e.target.value })} className={selectClass()}>
+                <option value="Tinggi">Tinggi</option>
+                <option value="Sedang">Sedang</option>
+                <option value="Rendah">Rendah</option>
               </select>
-            </div>
+            </Field>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-1 flex items-center gap-1">
-              <Link size={12} /> Tautan Aset / Draft (Opsional)
-            </label>
-            <input
-              type="url"
-              value={formData.asset_url}
-              onChange={(e) => setFormData({ ...formData, asset_url: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-200 rounded-xl focus:border-blue-500 outline-none text-sm bg-white"
-              placeholder="Link Google Docs, Figma, atau Canva..."
-            />
-          </div>
+          <Field
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                <Link size={13} className="text-slate-400" /> Tautan aset / draft
+              </span>
+            }
+            htmlFor="content-asset"
+            hint="Opsional. Link Google Docs, Figma, atau Canva."
+          >
+            <input id="content-asset" type="url" value={formData.asset_url} onChange={(e) => setFormData({ ...formData, asset_url: e.target.value })} className={inputClass()} placeholder="https://…" />
+          </Field>
+        </FormSection>
 
-          {/* 🚀 RENTANG WAKTU (START - DEADLINE) */}
-          <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded-xl border border-slate-100">
-            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Mulai Dikerjakan</label>
-              <input
-                type="date"
-                value={formData.start_date}
-                onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-200 rounded-xl outline-none text-xs bg-white text-gray-700"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Deadline / Publish</label>
-              <input
-                type="date"
-                value={formData.publish_date}
-                onChange={(e) => setFormData({ ...formData, publish_date: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-200 rounded-xl outline-none text-xs bg-white text-gray-700"
-              />
-            </div>
+        {/* 🚀 RENTANG WAKTU (START - DEADLINE) */}
+        <FormSection title="Jadwal">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Mulai dikerjakan" htmlFor="content-start">
+              <input id="content-start" type="date" value={formData.start_date} onChange={(e) => setFormData({ ...formData, start_date: e.target.value })} className={inputClass(dateInvalid)} />
+            </Field>
+            <Field label="Deadline / publish" htmlFor="content-publish" error={dateInvalid ? "Deadline harus setelah tanggal mulai." : undefined}>
+              <input id="content-publish" type="date" value={formData.publish_date} onChange={(e) => setFormData({ ...formData, publish_date: e.target.value })} className={inputClass(dateInvalid)} />
+            </Field>
           </div>
+        </FormSection>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-2">
-                Pilih PIC Tim <span className="text-red-500">*</span>
-              </label>
-              <div className="border border-gray-200 rounded-xl max-h-24 overflow-y-auto p-1.5 bg-gray-50/50 space-y-1">
+        <FormSection title="Tim & catatan">
+          <Field label={`PIC tim${formData.pic_ids.length > 0 ? ` (${formData.pic_ids.length} dipilih)` : ""}`} required>
+            {teams.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-sm text-slate-500">Belum ada anggota tim.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
                 {teams.map((t) => {
                   const isSelected = formData.pic_ids.includes(t.id);
                   return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => togglePic(t.id)}
-                      className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs transition-colors border ${isSelected ? "bg-blue-50 border-blue-200 text-blue-700 font-bold" : "bg-white border-transparent text-gray-700 hover:bg-gray-100"}`}
-                    >
-                      <span>
-                        {t.name.split(" ")[0]} <span className="text-[9px] text-gray-400">({t.role})</span>
-                      </span>
-                      {isSelected && <Check size={14} className="text-blue-600" />}
+                    <button key={t.id} type="button" aria-pressed={isSelected} title={t.role} onClick={() => togglePic(t.id)} className={cn(chipClass(isSelected), "py-1 pl-1 pr-3")}>
+                      <Avatar name={t.name} size="xs" />
+                      <span className="max-w-[160px] truncate">{t.name}</span>
+                      {isSelected && <Check size={14} className="-mr-1" />}
                     </button>
                   );
                 })}
               </div>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Catatan Tambahan</label>
-              <textarea
-                value={formData.notes}
-                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                rows={4}
-                className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:border-blue-500 outline-none resize-none text-xs bg-white"
-                placeholder="Referensi link, hashtag, dll..."
-              ></textarea>
-            </div>
-          </div>
+            )}
+          </Field>
 
-          <div className="pt-2">
-            <button type="submit" disabled={isSubmitting} className="w-full py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition shadow-lg shadow-blue-200 disabled:opacity-50">
-              {isSubmitting ? "Menyimpan..." : "Simpan Konten"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+          <Field label="Catatan tambahan" htmlFor="content-notes">
+            <textarea id="content-notes" value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={3} className={textareaClass()} placeholder="Referensi link, hashtag, caption, dll…" />
+          </Field>
+        </FormSection>
+      </form>
+    </Modal>
   );
 }

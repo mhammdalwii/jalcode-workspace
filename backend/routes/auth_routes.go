@@ -10,9 +10,8 @@ import (
 func SetupAuthRoutes(r *gin.Engine) {
 	authGroup := r.Group("/api/auth")
 	{
-		// Rute Publik (Tidak butuh token JWT)
-		authGroup.POST("/register", controllers.Register)
-		authGroup.POST("/login", controllers.Login)
+		// Rute Publik (Tidak butuh token JWT). Login dibatasi percobaannya per IP.
+		authGroup.POST("/login", middleware.LoginRateLimit(), controllers.Login)
 		authGroup.POST("/refresh", controllers.RefreshToken)
 
 		// Rute Privat (Wajib membawa token JWT)
@@ -20,6 +19,8 @@ func SetupAuthRoutes(r *gin.Engine) {
 		protected.Use(middleware.RequireAuth)
 		{
 			protected.PUT("/update-password", controllers.UpdatePassword)
+			// Dulu publik: siapa pun bisa mendaftar sebagai Founder. Kini hanya Founder.
+			protected.POST("/register", middleware.RequireRoles(middleware.RoleFounder), controllers.Register)
 		}
 	}
 }

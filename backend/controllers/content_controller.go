@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"jalcode-api/config"
+	"jalcode-api/middleware"
 	"jalcode-api/dto"
 	"jalcode-api/models"
 	"jalcode-api/utils"
@@ -52,6 +53,7 @@ func GetContents(c *gin.Context) {
 			AssetURL:    contentItem.AssetURL,   
 			StartDate:   contentItem.StartDate, 
 			PublishDate: contentItem.PublishDate,
+			CreatedByID: contentItem.CreatedByID,
 			PICs:        picsResponse, 
 			Notes:       contentItem.Notes,
 			CreatedAt:   contentItem.CreatedAt,
@@ -92,10 +94,21 @@ func CreateContent(c *gin.Context) {
 		config.DB.Where("id IN ?", req.PicIDs).Find(&pics)
 	}
 
+	// Konten dari Member selalu masuk sebagai ide yang menunggu persetujuan Founder
+	status := req.Status
+	if !isAdmin(c) {
+		status = "Ide"
+	}
+	var createdBy *uint
+	if uid := middleware.CurrentUserID(c); uid != 0 {
+		createdBy = &uid
+	}
+
 	content := models.ContentPlan{
+		CreatedByID: createdBy,
 		Title:       req.Title,
 		Platform:    strings.Join(req.Platform, ", "), // 🚀 GABUNG JADI STRING DB
-		Status:      req.Status,
+		Status:      status,
 		Pillar:      req.Pillar,     
 		Priority:    req.Priority,   
 		AssetURL:    req.AssetURL,   
@@ -140,6 +153,11 @@ func UpdateContent(c *gin.Context) {
 	}
 
 	oldStatus := content.Status
+	if !isAdmin(c) && !isContentOwner(content, middleware.CurrentUserID(c)) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Anda hanya dapat mengedit konten milik Anda sendiri"})
+		return
+	}
+
 	var req dto.ContentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -295,6 +313,17 @@ func DeleteContent(c *gin.Context) {
 	if err := config.DB.First(&content, id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Konten tidak ditemukan"})
 		return
+	}
+
+	if !isAdmin(c) {
+		if !isContentOwner(content, middleware.CurrentUserID(c)) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Anda hanya dapat menghapus konten milik Anda sendiri"})
+			return
+		}
+		if !isContentUnapproved(content.Status) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Konten yang sudah disetujui hanya dapat dihapus Admin"})
+			return
+		}
 	}
 
 	if userIDObj, exists := c.Get("id"); exists {

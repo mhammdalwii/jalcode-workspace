@@ -11,11 +11,11 @@ func InvoiceRoutes(r *gin.Engine) {
 	invoiceGroup := r.Group("/api/invoices")
 	invoiceGroup.Use(middleware.RequireAuth)
 	{
-		invoiceGroup.GET("/", controllers.GetInvoices)
-		invoiceGroup.POST("/", controllers.CreateInvoice)
-		invoiceGroup.PUT("/:id", controllers.UpdateInvoice)
-		invoiceGroup.DELETE("/:id", controllers.DeleteInvoice)
-		invoiceGroup.GET("/:id/profit", controllers.GetProfitSharing)
-		invoiceGroup.POST("/:id/profit", controllers.SaveProfitSharing)
+		invoiceGroup.GET("/", middleware.RequireAdmin, controllers.GetInvoices)
+		invoiceGroup.POST("/", middleware.RequireAdmin, controllers.CreateInvoice)
+		invoiceGroup.PUT("/:id", middleware.RequireAdmin, controllers.UpdateInvoice)
+		invoiceGroup.DELETE("/:id", middleware.RequireAdmin, controllers.DeleteInvoice)
+		invoiceGroup.GET("/:id/profit", middleware.RequireAdmin, controllers.GetProfitSharing)
+		invoiceGroup.POST("/:id/profit", middleware.RequireAdmin, controllers.SaveProfitSharing)
 	}
 }

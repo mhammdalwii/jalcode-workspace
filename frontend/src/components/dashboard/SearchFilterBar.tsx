@@ -1,8 +1,8 @@
-import { Search, Filter } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Search, X } from "lucide-react";
 
-// 🚀 TAMBAHKAN invoices DAN pricelist KE DALAM TYPE
 interface SearchFilterBarProps {
-  activeTab: "projects" | "teams" | "clients" | "mentees" | "contents" | "invoices" | "pricelist" | string;
+  activeTab: string;
   searchQuery: string;
   setSearchQuery: (val: string) => void;
   filterStatus: string;
@@ -11,81 +11,108 @@ interface SearchFilterBarProps {
   setFilterRole: (val: string) => void;
 }
 
+const PLACEHOLDERS: Record<string, string> = {
+  projects: "Cari proyek atau nama PIC…",
+  tasks: "Cari tugas, proyek, atau penanggung jawab…",
+  teams: "Cari nama anggota atau email…",
+  clients: "Cari klien atau perusahaan…",
+  mentees: "Cari mentee atau mentor…",
+  contents: "Cari judul konten atau PIC…",
+  invoices: "Cari no. tagihan, proyek, atau klien…",
+  pricelist: "Cari layanan atau kategori…",
+  meetings: "Cari judul atau isi rapat…",
+};
+
+const STATUS_FILTERS: Record<string, string[]> = {
+  projects: ["Antrean", "Proses", "Revisi", "Selesai"],
+  mentees: ["Aktif", "Lulus", "Drop Out"],
+};
+
+const ROLE_FILTERS = ["Web Developer", "Mobile Developer", "UI/UX Designer", "Project Manager", "Admin"];
+
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition ${
+        active ? "border-ink bg-ink text-on-ink" : "border-slate-200 bg-surface text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
 export default function SearchFilterBar({ activeTab, searchQuery, setSearchQuery, filterStatus, setFilterStatus, filterRole, setFilterRole }: SearchFilterBarProps) {
-  // FUNGSI UNTUK MENGGANTI TEKS BAYANGAN (PLACEHOLDER) SECARA DINAMIS
-  const getPlaceholderText = () => {
-    switch (activeTab) {
-      case "projects":
-        return "Cari nama proyek atau nama tim (PIC)...";
-      case "teams":
-        return "Cari nama anggota tim atau email...";
-      case "clients":
-        return "Cari nama klien atau nama perusahaan...";
-      case "mentees":
-        return "Cari nama mentee atau nama mentor...";
-      case "contents":
-        return "Cari judul konten atau PIC...";
-      case "invoices":
-        return "Cari no tagihan, nama proyek, atau klien...";
-      case "pricelist":
-        return "Cari nama layanan atau kategori...";
-      default:
-        return "Cari data...";
-    }
-  };
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Pintasan keyboard: "/" untuk langsung fokus ke pencarian
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      const typing = target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+      // Ctrl/⌘+K kini membuka command palette; "/" tetap untuk fokus ke pencarian tabel
+      if (e.key === "/" && !typing) {
+        e.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const statusOptions = STATUS_FILTERS[activeTab];
+  const roleOptions = activeTab === "teams" ? ROLE_FILTERS : null;
 
   return (
-    <div className="flex flex-col md:flex-row gap-4 mb-6 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-      {/* Search Bar (Muncul di Semua Tab) */}
-      <div className="relative flex-1">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
+    <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center">
+      <div className="relative w-full lg:max-w-sm">
+        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
         <input
-          type="text"
-          placeholder={getPlaceholderText()}
-          className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 transition-shadow"
+          ref={inputRef}
+          type="search"
+          aria-label="Cari data"
+          placeholder={PLACEHOLDERS[activeTab] ?? "Cari data…"}
+          className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/60 pl-9 pr-16 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary/40 focus:bg-surface focus:ring-4 focus:ring-primary/10 [&::-webkit-search-cancel-button]:hidden"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setSearchQuery("")}
         />
+        {searchQuery ? (
+          <button type="button" onClick={() => setSearchQuery("")} aria-label="Hapus pencarian" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700">
+            <X size={14} />
+          </button>
+        ) : (
+          <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-surface px-1.5 font-sans text-[11px] text-slate-400 sm:block">/</kbd>
+        )}
       </div>
 
-      {/* FILTER KHUSUS PROYEK */}
-      {activeTab === "projects" && (
-        <div className="flex items-center gap-2">
-          <Filter size={18} className="text-gray-400" />
-          <select className="border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-100 bg-white" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-            <option value="All">Semua Status</option>
-            <option value="Antrean">Antrean</option>
-            <option value="Proses">Proses</option>
-            <option value="Selesai">Selesai</option>
-          </select>
+      {statusOptions && (
+        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" role="group" aria-label="Filter status">
+          <Chip active={filterStatus === "All"} onClick={() => setFilterStatus("All")}>
+            Semua
+          </Chip>
+          {statusOptions.map((s) => (
+            <Chip key={s} active={filterStatus === s} onClick={() => setFilterStatus(s)}>
+              {s}
+            </Chip>
+          ))}
         </div>
       )}
 
-      {/* FILTER KHUSUS TIM */}
-      {activeTab === "teams" && (
-        <div className="flex items-center gap-2">
-          <Filter size={18} className="text-gray-400" />
-          <select className="border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-100 bg-white" value={filterRole} onChange={(e) => setFilterRole(e.target.value)}>
-            <option value="All">Semua Role</option>
-            <option value="Web Developer">Web Developer</option>
-            <option value="Mobile Developer">Mobile Developer</option>
-            <option value="UI/UX Designer">UI/UX Designer</option>
-            <option value="Project Manager">Project Manager</option>
-            <option value="Admin">Admin</option>
-          </select>
-        </div>
-      )}
-
-      {/* FILTER KHUSUS MENTEE */}
-      {activeTab === "mentees" && (
-        <div className="flex items-center gap-2">
-          <Filter size={18} className="text-gray-400" />
-          <select className="border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-100 bg-white" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-            <option value="All">Semua Status</option>
-            <option value="Aktif">Aktif</option>
-            <option value="Lulus">Lulus</option>
-            <option value="Drop Out">Drop Out</option>
-          </select>
+      {roleOptions && (
+        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" role="group" aria-label="Filter peran">
+          <Chip active={filterRole === "All"} onClick={() => setFilterRole("All")}>
+            Semua peran
+          </Chip>
+          {roleOptions.map((r) => (
+            <Chip key={r} active={filterRole === r} onClick={() => setFilterRole(r)}>
+              {r}
+            </Chip>
+          ))}
         </div>
       )}
     </div>

@@ -1,3 +1,6 @@
+import { UserPlus, UserCog } from "lucide-react";
+import { Button, Field, Modal, inputClass, selectClass } from "@/components/ui/kit";
+
 interface TeamModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -11,47 +14,60 @@ interface TeamModalProps {
 }
 
 export default function TeamModal({ isOpen, onClose, onSubmit, isSubmitting, formData, setFormData, isEditMode }: TeamModalProps) {
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
-      <div className="bg-white p-6 rounded-xl shadow-xl max-w-md w-full">
-        <h3 className="text-xl font-bold mb-4 text-gray-900">{isEditMode ? "Edit Anggota" : "Tambah Anggota Baru"}</h3>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
-            <input type="text" required className="w-full px-3 py-2 border rounded-lg text-black" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Divisi / Role</label>
-            <select className="w-full px-3 py-2 border rounded-lg text-black" value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })}>
-              <option value="Founder">Founder</option>
-              <option value="Admin">Admin & Social Media Manager</option>
-              <option value="Mobile Application Engineer">Mobile Application Engineer</option>
-              <option value="Visual Designer">Visual Designer</option>
-              <option value="Product Designer">Product Designer</option>
-              <option value="Web Engineer Backend">Backend</option>
-              <option value="Web Engineer Frontend">Frontend</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-            <input type="email" required className="w-full px-3 py-2 border rounded-lg text-black" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Password {isEditMode && "(Kosongkan jika tidak diganti)"}</label>
-            <input type="password" required={!isEditMode} minLength={6} className="w-full px-3 py-2 border rounded-lg text-black" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} />
-          </div>
-          <div className="flex gap-3 mt-6">
-            <button type="button" onClick={onClose} className="flex-1 py-2 border rounded-lg hover:bg-gray-50 text-gray-800">
-              Batal
-            </button>
-            <button type="submit" disabled={isSubmitting} className="flex-1 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
-              {isSubmitting ? "Menyimpan..." : "Simpan Data"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      locked={isSubmitting}
+      icon={isEditMode ? UserCog : UserPlus}
+      title={isEditMode ? "Edit anggota tim" : "Tambah anggota baru"}
+      description="Data akun dan divisi anggota tim."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            Batal
+          </Button>
+          <Button type="submit" form="team-form" loading={isSubmitting}>
+            {isEditMode ? "Simpan perubahan" : "Tambah anggota"}
+          </Button>
+        </>
+      }
+    >
+      <form id="team-form" onSubmit={onSubmit} className="space-y-4">
+        <Field label="Nama lengkap" htmlFor="team-name" required>
+          <input id="team-name" type="text" required autoFocus className={inputClass()} placeholder="Nama lengkap anggota" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
+        </Field>
+
+        <Field label="Divisi / role" htmlFor="team-role">
+          <select id="team-role" className={selectClass()} value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })}>
+            <option value="Founder">Founder</option>
+            <option value="Admin">Admin & Social Media Manager</option>
+            <option value="Mobile Application Engineer">Mobile Application Engineer</option>
+            <option value="Visual Designer">Visual Designer</option>
+            <option value="Product Designer">Product Designer</option>
+            <option value="Web Engineer Backend">Backend</option>
+            <option value="Web Engineer Frontend">Frontend</option>
+          </select>
+        </Field>
+
+        <Field label="Email" htmlFor="team-email" required>
+          <input id="team-email" type="email" required className={inputClass()} placeholder="nama@jalcode.id" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
+        </Field>
+
+        <Field label="Password" htmlFor="team-password" required={!isEditMode} hint={isEditMode ? "Kosongkan jika tidak ingin mengganti password." : "Minimal 8 karakter."}>
+          <input
+            id="team-password"
+            type="password"
+            required={!isEditMode}
+            minLength={8}
+            autoComplete="new-password"
+            className={inputClass()}
+            placeholder={isEditMode ? "••••••" : "Minimal 8 karakter"}
+            value={formData.password}
+            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+          />
+        </Field>
+      </form>
+    </Modal>
   );
 }
