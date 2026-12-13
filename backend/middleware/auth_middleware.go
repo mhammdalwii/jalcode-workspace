@@ -14,7 +14,7 @@ import (
 func RequireAuth(c *gin.Context) {
 	// Ambil header Authorization dari request frontend/Postman
 	authHeader := c.GetHeader("Authorization")
-	
+
 	if authHeader == "" {
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Akses ditolak! Token tidak ditemukan."})
 		return

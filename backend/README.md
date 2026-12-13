@@ -1,66 +1,67 @@
-# Jalcode API - Team & Project Management
+# Jalcode API (backend)
 
-REST API terpusat untuk sistem manajemen Tim internal dan Proyek Klien di Jalcode Digital Agency. Dibangun menggunakan arsitektur modern yang mengedepankan kecepatan, keamanan, dan struktur data yang rapi.
+REST API untuk Jalcode Workspace, dibangun dengan Go, Gin, GORM, PostgreSQL, Redis, dan JWT.
 
-## 🚀 Tech Stack
+Panduan lengkap (setup lokal, deploy, hak akses) ada di [README utama](../README.md).
 
-- **Language:** Golang (Go)
-- **Web Framework:** Gin-Gonic
-- **Database:** PostgreSQL
-- **ORM:** GORM
-- **Authentication:** JSON Web Token (JWT) & bcrypt
-- **Documentation:** Swaggo (Swagger UI)
+## Menjalankan
 
-## 📁 Arsitektur Direktori
+```bash
+cp .env.example .env   # isi nilainya
+go run main.go         # atau: air
+```
 
-Proyek ini memisahkan logika aplikasi ke dalam beberapa folder agar mudah dikelola (Standard Go Layout):
+- API: `http://localhost:8080`
+- Swagger: `http://localhost:8080/api/docs/index.html`
 
-- `config/` - Pengaturan koneksi database.
-- `models/` - Skema tabel database (GORM structs).
-- `dto/` - Data Transfer Object untuk memformat input/output JSON.
-- `controllers/` - Logika bisnis dan pemrosesan fungsi CRUD.
-- `routes/` - Pengaturan endpoint URL.
-- `middleware/` - Penjaga rute (seperti pengecekan token JWT).
-- `utils/` - Fungsi bantuan (seperti generator token).
+## Autentikasi
 
-## 🔐 Alur Kerja Autentikasi (JWT)
+1. `POST /api/auth/login` mengembalikan **access token** (60 menit) dan **refresh token** (7 hari).
+2. Kirim access token di header `Authorization: Bearer <token>`.
+3. Saat access token kedaluwarsa, panggil `POST /api/auth/refresh`.
+4. Mengganti password atau role menaikkan `token_version`, sehingga semua refresh token lama otomatis tidak berlaku.
 
-1. User melakukan `POST /api/auth/register` (Password akan otomatis dienkripsi dengan bcrypt).
-2. User melakukan `POST /api/auth/login`. Jika email dan password valid, server akan mengembalikan **Token JWT**.
-3. Frontend harus menyimpan token ini.
-4. Untuk mengakses rute yang dilindungi (`/api/teams` dan `/api/projects`), token JWT wajib disisipkan di **Headers** request dengan format: `Authorization: Bearer <token_jwt>`.
+Login dibatasi (rate-limit) per IP. Akun baru hanya bisa dibuat oleh Founder lewat `POST /api/auth/register`.
 
-## 🌐 Daftar Endpoint (API Routes)
+## Endpoint
 
-**1. Authentication (Public)**
+Admin = Founder atau Admin. "Login" = semua user yang sudah login, dengan aturan tambahan per data di `controllers/access.go`.
 
-- `POST /api/auth/register` - Mendaftarkan anggota tim baru
-- `POST /api/auth/login` - Login dan mendapatkan Token JWT
+| Modul    | Endpoint                                                                                          | Akses                                    |
+| -------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Auth     | `POST /api/auth/login`, `POST /api/auth/refresh`                                                  | Publik                                   |
+|          | `PUT /api/auth/update-password`                                                                   | Login                                    |
+|          | `POST /api/auth/register`                                                                         | Founder                                  |
+| Dashboard| `GET /api/dashboard-utama`                                                                        | Login (isi menyesuaikan role)            |
+| Proyek   | `GET /api/projects/`, `GET /api/projects/:id`                                                     | Login                                    |
+|          | `PUT /api/projects/:id`, `POST /api/projects/:id/attachments`, `GET/POST /api/projects/:id/requirement`, `DELETE /api/attachments/:id` | Admin atau anggota proyek |
+|          | `POST /api/projects/`, `DELETE /api/projects/:id`                                                 | Admin                                    |
+| Tugas    | `GET /api/tasks/`, `POST /api/tasks/`, `PUT /api/tasks/:id`, `PATCH /api/tasks/:id/status`, `DELETE /api/tasks/:id` | Login; ubah/hapus oleh Admin atau pembuat; "Selesai" dikonfirmasi Admin atau pembuat |
+| Tim      | `GET /api/teams/`                                                                                 | Login                                    |
+|          | `POST`, `PUT /:id`, `DELETE /:id`, `PUT /:id/reset-password`                                       | Admin                                    |
+| Klien    | `GET /api/clients/`                                                                               | Login                                    |
+|          | `POST`, `PUT /:id`, `DELETE /:id`, kredensial (`/api/clients/:client_id/credentials`, `DELETE /api/credentials/:id`) | Admin              |
+| Konten   | `GET`, `POST`, `PUT /:id`, `DELETE /:id` di `/api/contents`                                       | Login (Member hanya miliknya)            |
+|          | `PATCH /api/contents/:id/status`                                                                  | Admin                                    |
+| Rapat    | `GET /api/meetings/`, `PATCH /api/meetings/actions/:action_id/status`                             | Login (Member hanya action item miliknya)|
+|          | `POST`, `PUT /:id`, `DELETE /:id`                                                                 | Admin                                    |
+| Mentee   | `GET /api/mentees/`                                                                               | Login (Member hanya bimbingannya)        |
+|          | `POST`, `PUT /:id`, `DELETE /:id`                                                                 | Admin                                    |
+| Pricelist| `GET /api/pricelists/`                                                                            | Login                                    |
+|          | `POST`, `PUT /:id`, `DELETE /:id`                                                                 | Admin                                    |
+| Kategori | `GET /api/categories/`                                                                            | Login                                    |
+|          | `POST`, `DELETE /:id`                                                                             | Admin                                    |
+| Invoice  | Semua endpoint `/api/invoices` termasuk `/:id/profit`                                             | Admin                                    |
+| Aktivitas| `GET /api/activities/`                                                                            | Admin                                    |
+| Agensi   | `GET /api/agency/`                                                                                | Login                                    |
+|          | `PUT /api/agency/`                                                                                | Admin                                    |
 
-**2. Teams (Protected by JWT)**
+Detail request dan response ada di Swagger.
 
-- `GET /api/teams/` - Melihat semua anggota tim
-- `POST /api/teams/` - Menambah anggota tim
-- `PUT /api/teams/:id` - Memperbarui data tim
-- `DELETE /api/teams/:id` - Menghapus anggota tim
+## Catatan pengembangan
 
-**3. Projects (Protected by JWT)**
-
-- `GET /api/projects/` - Melihat semua proyek beserta data PIC (Preload GORM)
-- `POST /api/projects/` - Menambah proyek klien
-- `PUT /api/projects/:id` - Memperbarui status/data proyek
-- `DELETE /api/projects/:id` - Menghapus proyek
-
-## 🛠 Cara Menjalankan Server Lokal
-
-1. Pastikan PostgreSQL sudah berjalan.
-2. Buat database baru (misal: `jalcode_api`).
-3. Buat file `.env` di root folder dan isi dengan konfigurasi berikut:
-   ```env
-   DB_HOST=localhost
-   DB_USER=postgres
-   DB_PASSWORD=password_database_kamu
-   DB_NAME=jalcode_api
-   DB_PORT=5432
-   JWT_SECRET=rahasia_jwt_kamu_di_sini
-   ```
+- **Migrasi** berjalan otomatis saat start (`AutoMigrate` di `main.go`). Perubahan data yang perlu SQL manual ditaruh tepat setelahnya dan harus aman dijalankan berulang kali.
+- **Cache dashboard** disimpan di Redis dengan key `dashboard_utama_data`. Cache dihapus otomatis oleh hook `AfterSave`/`AfterDelete` di model. Model baru yang tampil di dashboard perlu hook yang sama.
+- **ID dari URL** harus di-parse ke angka (`strconv.ParseUint`) sebelum dipakai di query GORM.
+- **Swagger**: setelah mengubah anotasi, jalankan `swag init` lalu commit folder `docs/`.
+- Sebelum commit: `gofmt -l .` harus kosong, lalu `go vet ./...` dan `go test ./...`.

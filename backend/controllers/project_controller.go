@@ -67,7 +67,7 @@ func GetProjects(c *gin.Context) {
 			Title:       p.Title,
 			Category:    p.Category,
 			Status:      p.Status,
-			PICs:        pics, 
+			PICs:        pics,
 			Client:      p.Client,
 			Tasks:       taskResponses,
 			Attachments: attachmentResponses,
@@ -97,7 +97,6 @@ func CreateProject(c *gin.Context) {
 		return
 	}
 
-
 	var teamMembers []models.TeamMember
 	if len(req.TeamMemberIDs) > 0 {
 		config.DB.Where("id IN ?", req.TeamMemberIDs).Find(&teamMembers)
@@ -108,7 +107,7 @@ func CreateProject(c *gin.Context) {
 		Category:    req.Category,
 		Status:      req.Status,
 		ClientID:    req.ClientID,
-		TeamMembers: teamMembers, 
+		TeamMembers: teamMembers,
 	}
 
 	if err := config.DB.Create(&input).Error; err != nil {
@@ -252,6 +251,7 @@ func DeleteProject(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"message": "Proyek berhasil dihapus dari sistem!"})
 }
+
 // @Summary Ambil detail satu proyek
 // @Description Mendapatkan satu proyek lengkap dengan PIC, klien, tugas, dan lampiran. Dipakai panel detail proyek agar daftar proyek di dashboard tidak perlu membawa tugas & lampiran.
 // @Tags Projects

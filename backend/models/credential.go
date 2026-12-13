@@ -7,7 +7,6 @@ import (
 	"gorm.io/gorm"
 )
 
-
 type Credential struct {
 	ID         uint      `json:"id" gorm:"primaryKey"`
 	ClientID   uint      `json:"client_id"` // Relasi ke Klien

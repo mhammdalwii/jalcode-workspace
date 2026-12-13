@@ -26,9 +26,9 @@ func CreatePricelist(c *gin.Context) {
 	}
 
 	item := models.Pricelist{
-		ServiceName: req.ServiceName, 
-		Category:    req.Category, 
-		Price:       req.Price, 
+		ServiceName: req.ServiceName,
+		Category:    req.Category,
+		Price:       req.Price,
 		Description: req.Description,
 	}
 

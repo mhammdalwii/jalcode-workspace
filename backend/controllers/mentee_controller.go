@@ -2,8 +2,8 @@ package controllers
 
 import (
 	"jalcode-api/config"
-	"jalcode-api/middleware"
 	"jalcode-api/dto"
+	"jalcode-api/middleware"
 	"jalcode-api/models"
 	"net/http"
 

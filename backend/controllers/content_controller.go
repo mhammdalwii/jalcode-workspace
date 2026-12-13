@@ -2,8 +2,8 @@ package controllers
 
 import (
 	"jalcode-api/config"
-	"jalcode-api/middleware"
 	"jalcode-api/dto"
+	"jalcode-api/middleware"
 	"jalcode-api/models"
 	"jalcode-api/utils"
 	"net/http"
@@ -46,15 +46,15 @@ func GetContents(c *gin.Context) {
 		contentResponses = append(contentResponses, dto.ContentResponse{
 			ID:          contentItem.ID,
 			Title:       contentItem.Title,
-			Platform:    platforms, 
+			Platform:    platforms,
 			Status:      contentItem.Status,
-			Pillar:      contentItem.Pillar,     
-			Priority:    contentItem.Priority,   
-			AssetURL:    contentItem.AssetURL,   
-			StartDate:   contentItem.StartDate, 
+			Pillar:      contentItem.Pillar,
+			Priority:    contentItem.Priority,
+			AssetURL:    contentItem.AssetURL,
+			StartDate:   contentItem.StartDate,
 			PublishDate: contentItem.PublishDate,
 			CreatedByID: contentItem.CreatedByID,
-			PICs:        picsResponse, 
+			PICs:        picsResponse,
 			Notes:       contentItem.Notes,
 			CreatedAt:   contentItem.CreatedAt,
 		})
@@ -73,7 +73,7 @@ func GetContents(c *gin.Context) {
 // @Security BearerAuth
 // @Router /api/contents/ [post]
 func CreateContent(c *gin.Context) {
-	var req dto.ContentRequest 
+	var req dto.ContentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -82,11 +82,15 @@ func CreateContent(c *gin.Context) {
 	var pubDate, startDate *time.Time
 	if req.PublishDate != "" {
 		parsed, err := time.Parse("2006-01-02", req.PublishDate)
-		if err == nil { pubDate = &parsed }
+		if err == nil {
+			pubDate = &parsed
+		}
 	}
 	if req.StartDate != "" {
 		parsed, err := time.Parse("2006-01-02", req.StartDate)
-		if err == nil { startDate = &parsed }
+		if err == nil {
+			startDate = &parsed
+		}
 	}
 
 	var pics []models.TeamMember
@@ -109,10 +113,10 @@ func CreateContent(c *gin.Context) {
 		Title:       req.Title,
 		Platform:    strings.Join(req.Platform, ", "), // 🚀 GABUNG JADI STRING DB
 		Status:      status,
-		Pillar:      req.Pillar,     
-		Priority:    req.Priority,   
-		AssetURL:    req.AssetURL,   
-		StartDate:   startDate,      // 🚀 BARU
+		Pillar:      req.Pillar,
+		Priority:    req.Priority,
+		AssetURL:    req.AssetURL,
+		StartDate:   startDate, // 🚀 BARU
 		PublishDate: pubDate,
 		PICs:        pics,
 		Notes:       req.Notes,
@@ -123,8 +127,10 @@ func CreateContent(c *gin.Context) {
 	if userIDObj, exists := c.Get("id"); exists {
 		var userID uint
 		switch v := userIDObj.(type) {
-		case float64: userID = uint(v)
-		case uint: userID = v
+		case float64:
+			userID = uint(v)
+		case uint:
+			userID = v
 		}
 		utils.LogActivity(userID, "Menambahkan rencana konten baru", req.Title)
 	}
@@ -167,8 +173,10 @@ func UpdateContent(c *gin.Context) {
 	var userID uint
 	if userIDObj, exists := c.Get("id"); exists {
 		switch v := userIDObj.(type) {
-		case float64: userID = uint(v)
-		case uint: userID = v
+		case float64:
+			userID = uint(v)
+		case uint:
+			userID = v
 		}
 
 		var currentUser models.TeamMember
@@ -193,11 +201,15 @@ func UpdateContent(c *gin.Context) {
 	var pubDate, startDate *time.Time
 	if req.PublishDate != "" {
 		parsed, err := time.Parse("2006-01-02", req.PublishDate)
-		if err == nil { pubDate = &parsed }
+		if err == nil {
+			pubDate = &parsed
+		}
 	}
 	if req.StartDate != "" {
 		parsed, err := time.Parse("2006-01-02", req.StartDate)
-		if err == nil { startDate = &parsed }
+		if err == nil {
+			startDate = &parsed
+		}
 	}
 
 	var pics []models.TeamMember
@@ -208,10 +220,10 @@ func UpdateContent(c *gin.Context) {
 	content.Title = req.Title
 	content.Platform = strings.Join(req.Platform, ", ") // 🚀 GABUNG JADI STRING DB
 	content.Status = req.Status
-	content.Pillar = req.Pillar     
-	content.Priority = req.Priority 
-	content.AssetURL = req.AssetURL 
-	content.StartDate = startDate   // 🚀 BARU
+	content.Pillar = req.Pillar
+	content.Priority = req.Priority
+	content.AssetURL = req.AssetURL
+	content.StartDate = startDate // 🚀 BARU
 	content.PublishDate = pubDate
 	content.Notes = req.Notes
 
@@ -263,8 +275,10 @@ func UpdateContentStatus(c *gin.Context) {
 	var userID uint
 	if userIDObj, exists := c.Get("id"); exists {
 		switch v := userIDObj.(type) {
-		case float64: userID = uint(v)
-		case uint: userID = v
+		case float64:
+			userID = uint(v)
+		case uint:
+			userID = v
 		}
 
 		var currentUser models.TeamMember
@@ -329,8 +343,10 @@ func DeleteContent(c *gin.Context) {
 	if userIDObj, exists := c.Get("id"); exists {
 		var userID uint
 		switch v := userIDObj.(type) {
-		case float64: userID = uint(v)
-		case uint: userID = v
+		case float64:
+			userID = uint(v)
+		case uint:
+			userID = v
 		}
 		utils.LogActivity(userID, "Menghapus rencana konten", content.Title)
 	}

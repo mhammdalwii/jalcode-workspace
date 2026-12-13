@@ -13,5 +13,5 @@ func LogActivity(userID uint, action string, target string) {
 		Target: target,
 	}
 	// Simpan di background tanpa memblokir proses utama
-	go config.DB.Create(&log) 
+	go config.DB.Create(&log)
 }

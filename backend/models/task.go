@@ -26,11 +26,11 @@ func IsValidTaskStatus(s string) bool {
 
 // Task merepresentasikan pekerjaan di dalam sebuah proyek yang ditugaskan ke anggota tim.
 type Task struct {
-	ID          uint        `json:"id" gorm:"primaryKey"`
-	ProjectID   uint        `json:"project_id" gorm:"index"`
-	Title       string      `json:"title"`
-	Description string      `json:"description" gorm:"type:text"`
-	Status      string      `json:"status" gorm:"type:varchar(20);not null;default:'todo';index"`
+	ID          uint   `json:"id" gorm:"primaryKey"`
+	ProjectID   uint   `json:"project_id" gorm:"index"`
+	Title       string `json:"title"`
+	Description string `json:"description" gorm:"type:text"`
+	Status      string `json:"status" gorm:"type:varchar(20);not null;default:'todo';index"`
 	// IsDone dipertahankan agar data & klien lama tetap kompatibel; selalu = (Status == done).
 	IsDone      bool        `json:"is_done" gorm:"default:false"`
 	AssigneeID  *uint       `json:"assignee_id" gorm:"index"`

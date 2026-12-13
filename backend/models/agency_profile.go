@@ -13,7 +13,7 @@ type AgencyProfile struct {
 	Company   string    `json:"company"`
 	Email     string    `json:"email"`
 	Phone     string    `json:"phone"`
-	Logo      string    `json:"logo" gorm:"type:text"` 
+	Logo      string    `json:"logo" gorm:"type:text"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }

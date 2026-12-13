@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Jalcode Workspace (frontend)
 
-## Getting Started
+Dashboard Jalcode Workspace, dibangun dengan Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, dan SWR.
 
-First, run the development server:
+Panduan lengkap (setup lokal, deploy, hak akses) ada di [README utama](../README.md).
+
+## Menjalankan
 
 ```bash
+npm install
+echo "NEXT_PUBLIC_API_URL=http://localhost:8080" > .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka `http://localhost:3000`. Backend harus sudah berjalan.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Perintah        | Fungsi                         |
+| --------------- | ------------------------------ |
+| `npm run dev`   | Server pengembangan            |
+| `npm run build` | Build produksi                 |
+| `npm run start` | Menjalankan hasil build        |
+| `npm run lint`  | ESLint                         |
+| `npx tsc --noEmit` | Cek tipe TypeScript         |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Struktur
 
-## Learn More
+- `src/app/dashboard/[[...slug]]/page.tsx`: halaman dashboard. Tab dipilih dari URL (`/dashboard/proyek`, `/dashboard/tugas`, dst; lihat `src/components/dashboard/navigation.ts`).
+- `src/components/ui/`: komponen dasar (modal, tombol, select, dsb).
+- `src/components/tables/`: tabel dan papan (proyek, tugas, konten, dll).
+- `src/components/dashboard/`: kartu, panel, sidebar, dan navigasi dashboard.
+- `src/components/pdf/`: template dokumen PDF (penawaran, SPK, BAST, kop surat).
+- `src/utils/`: `fetchApi.ts` (`fetchWithAuth`, refresh token otomatis), `tasks.ts` (helper tugas), tema.
+- `src/proxy.ts`: mengarahkan user yang belum login ke `/login`. Di Next.js 16 file ini menggantikan `middleware.ts`.
 
-To learn more about Next.js, take a look at the following resources:
+## Catatan
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Next.js 16 punya beberapa perubahan dibanding versi sebelumnya. Baca dokumentasi di `node_modules/next/dist/docs/` sebelum memakai API yang belum familiar (lihat `AGENTS.md`).
+- Warna memakai CSS variable (token) di `src/app/globals.css` agar dark mode otomatis ikut. Hindari warna hardcode seperti `bg-white`.
+- Tombol yang disembunyikan untuk Member hanya soal tampilan. Aturan akses sebenarnya ada di backend.

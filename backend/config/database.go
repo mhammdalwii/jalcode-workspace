@@ -25,7 +25,7 @@ func ConnectDatabase() {
 
 	if databaseUrl != "" {
 		dsn = databaseUrl
-		log.Println("☁️ Menghubungkan ke Cloud Database (Neon.tech)...")
+		log.Println("🔌 Menghubungkan ke PostgreSQL lewat DATABASE_URL...")
 	} else {
 		dsn = "host=" + os.Getenv("DB_HOST") +
 			" user=" + os.Getenv("DB_USER") +
@@ -49,10 +49,10 @@ func ConnectDatabase() {
 	if err == nil {
 		// Mengatur berapa banyak koneksi yang tetap terbuka (standby)
 		sqlDB.SetMaxIdleConns(10)
-		
+
 		sqlDB.SetMaxOpenConns(50)
 		sqlDB.SetConnMaxLifetime(time.Minute * 30)
-		
+
 		log.Println("⚡ Connection Pool Berhasil Diaktifkan!")
 	} else {
 		log.Println("⚠️ Gagal mengatur Connection Pool:", err)

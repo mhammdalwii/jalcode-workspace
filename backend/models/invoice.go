@@ -18,24 +18,24 @@ type InvoiceItem struct {
 }
 
 type ProfitSharing struct {
-	ID        uint      `json:"id" gorm:"primaryKey"`
-	InvoiceID uint      `json:"invoice_id"`
-	MemberID  uint      `json:"member_id"` // ID Anggota Tim
+	ID        uint       `json:"id" gorm:"primaryKey"`
+	InvoiceID uint       `json:"invoice_id"`
+	MemberID  uint       `json:"member_id"` // ID Anggota Tim
 	Member    TeamMember `json:"member" gorm:"foreignKey:MemberID"`
-	Amount    float64   `json:"amount"` 
-	CreatedAt time.Time `json:"created_at"`
+	Amount    float64    `json:"amount"`
+	CreatedAt time.Time  `json:"created_at"`
 }
 
 type Invoice struct {
 	ID            uint          `json:"id" gorm:"primaryKey"`
-	InvoiceNumber string        `json:"invoice_number" gorm:"unique"` 
+	InvoiceNumber string        `json:"invoice_number" gorm:"unique"`
 	ProjectID     uint          `json:"project_id"`
-	Project       Project       `json:"project" gorm:"foreignKey:ProjectID"` 
+	Project       Project       `json:"project" gorm:"foreignKey:ProjectID"`
 	Amount        float64       `json:"amount"`
-	Status        string        `json:"status"`       
-	IssueDate     time.Time     `json:"issue_date"`   
-	DueDate       time.Time     `json:"due_date"`     
-	ServiceType   string        `json:"service_type"` 
+	Status        string        `json:"status"`
+	IssueDate     time.Time     `json:"issue_date"`
+	DueDate       time.Time     `json:"due_date"`
+	ServiceType   string        `json:"service_type"`
 	Notes         string        `json:"notes"`
 	Items         []InvoiceItem `json:"items" gorm:"foreignKey:InvoiceID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	CreatedAt     time.Time     `json:"created_at"`
@@ -48,11 +48,9 @@ func (i *Invoice) AfterSave(tx *gorm.DB) (err error) {
 	return
 }
 
-
 func (i *Invoice) AfterDelete(tx *gorm.DB) (err error) {
 	if config.RDB != nil {
 		config.RDB.Del(config.Ctx, "dashboard_utama_data")
 	}
 	return
 }
-

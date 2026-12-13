@@ -1,76 +1,159 @@
-# 🚀 Jalcode Workspace
+# Jalcode Workspace
 
-Sistem pengurusan dalaman dan papan pemuka (dashboard) operasi untuk agensi digital **Jalcode**. Projek ini dibangunkan untuk menguruskan data direktori pasukan (Web, Mobile, UI/UX, IoT, Mentor) dan menjejak status projek klien secara _real-time_.
+Aplikasi internal agensi **Jalcode** untuk mengelola proyek klien, tugas tim, konten, rapat, mentee, pricelist, dan invoice dalam satu dashboard.
 
-## 🛠️ Tech Stack (Teknologi yang Digunakan)
+Versi saat ini: **v2** (tag `v2.0.0`).
 
-### Backend
-
-- **Bahasa:** Golang
-- **Framework:** Gin Web Framework
-- **ORM:** GORM
-- **Pangkalan Data:** PostgreSQL
-- **Keselamatan:** JWT (JSON Web Tokens) & bcrypt (Password Hashing)
-
-### Frontend
-
-- **Bahasa:** TypeScript
-- **Framework:** Next.js (App Router)
-- **Penggayaan (Styling):** Tailwind CSS
-- **Ikon & Notifikasi:** `lucide-react` & `react-hot-toast`
-- **Pengurusan Sesi:** `js-cookie`
+| Bagian   | Teknologi                                                         | Folder      |
+| -------- | ----------------------------------------------------------------- | ----------- |
+| Backend  | Go, Gin, GORM, PostgreSQL, Redis, JWT, Swagger (swag)             | `backend/`  |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind v4, SWR   | `frontend/` |
 
 ---
 
-## 📚 Pelajaran & Konsep Penting (Lessons Learned)
+## Fitur utama
 
-Dalam proses membina aplikasi _Full-Stack_ ini, terdapat beberapa pemahaman seni bina (_architecture_) dan penyelesaian pepijat (_debugging_) yang penting untuk diingati:
+- **Ringkasan**: statistik proyek, kartu "Tugas perlu perhatian" (perlu dicek dan terlambat).
+- **Proyek**: daftar proyek, panel detail, lampiran, requirement, tim yang ditugaskan.
+- **Tugas Tim**: penanggung jawab, tenggat, status `Belum → Dikerjakan → Perlu dicek → Selesai`. Status "Selesai" dikonfirmasi oleh pemberi tugas atau Admin.
+- **Konten**: tabel dan papan kanban (Ide → Disetujui → dst).
+- **Klien & kredensial** (kredensial terenkripsi), **Rapat** beserta action item, **Mentee**, **Pricelist**, **Invoice** dan bagi hasil.
+- Command palette (`Ctrl+K`), dark mode, tampilan kartu di HP.
 
-### 1. Keselamatan Aplikasi (Authentication & Middleware)
+## Hak akses
 
-- **Backend (Golang):** Kata laluan tidak pernah disimpan dalam bentuk teks biasa. Ia disulitkan menggunakan `bcrypt`. Sesi log masuk diuruskan dengan menghasilkan token JWT.
-- **Frontend (Next.js):** Menggunakan `middleware.ts` sebagai "Pengawal Keselamatan". Ia memeriksa _Cookies_ penyemak imbas (browser). Jika tiada token JWT, pengguna yang cuba mengakses `/` (Dashboard) akan ditendang terus ke halaman `/login`.
+| Role        | Akses                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------- |
+| **Founder** | Semua akses, termasuk mendaftarkan akun baru dan mengubah role ke Founder.                             |
+| **Admin**   | Kelola semua data, termasuk keuangan dan riwayat aktivitas. Tidak bisa menyentuh akun Founder.          |
+| **Member**  | Lihat semua proyek dan pricelist. Ubah status, tugas, lampiran, dan requirement hanya di proyek tempat ia ditugaskan. Konten: buat ide dan edit miliknya sendiri. Rapat: centang action item miliknya. Mentee: hanya bimbingannya. Tidak ada akses keuangan. |
 
-### 2. Pengurusan Pangkalan Data Relasional (GORM)
-
-- Membina hubungan (relasi) antara `Project` dan `TeamMember` (PIC).
-- **Penting:** Semasa menyimpan (POST) projek baharu, kita mesti menambah tag `binding:"-"` pada model relasi di Golang agar Gin tidak memaksa pengesahan data pasukan secara keseluruhan, memadai dengan menghantar `team_member_id` sahaja.
-- Menggunakan fungsi `.Preload("TeamMember")` dalam GORM untuk menarik data relasi secara automatik supaya nama PIC boleh dipaparkan di bahagian _frontend_.
-
-### 3. Data Transfer Object (DTO)
-
-- Untuk mengelakkan masalah teknikal dan mengekalkan struktur kod yang bersih, data dari pangkalan data dipetakan (_mapped_) terlebih dahulu ke dalam fail DTO sebelum dihantar sebagai tindak balas JSON. Ini memastikan hanya data yang relevan (seperti Nama, Peranan, Emel PIC) dihantar kepada klien.
-
-### 4. Menangani "Error Dempet JSON" di Golang
-
-- **Isu:** _Error_ `Unexpected non-whitespace character after JSON` di _frontend_.
-- **Punca:** Berlaku pemanggilan `c.JSON()` lebih daripada satu kali dalam satu fungsi kawalan (_controller_) di Golang tanpa arahan `return`.
-- **Penyelesaian:** Pastikan setiap pengecekan _error_ yang memanggil `c.JSON()` diakhiri dengan `return` supaya pelaksanaan fungsi terhenti, dan hanya satu piring JSON yang dihantar ke _frontend_.
-
-### 5. Konsep UI/UX Peringkat Industri (Frontend)
-
-- **Komponen Boleh Guna Semula (Reusable Components):** Borang untuk "Tambah" dan "Edit" projek digabungkan menjadi satu komponen pintar (`ProjectModal.tsx`) untuk mengelakkan kod berulang.
-- **Tab Navigasi:** Menggunakan _state_ React (`activeTab`) untuk menukar paparan antara jadual "Data Projek" dan "Direktori Tim" tanpa memuatkan semula halaman (SPA - _Single Page Application_).
-- **Pengendalian Ralat Lanjutan:** Daripada menggunakan `res.json()` secara langsung, biasakan membaca tindak balas API menggunakan `res.text()` terlebih dahulu. Ini menghalang _browser_ daripada terhempas (_crash_) jika pelayan (_server_) Golang secara tidak sengaja menghantar ralat dalam bentuk teks biasa (bukan JSON).
+Aturan dicek di **backend** (`backend/middleware/role_middleware.go`, `backend/controllers/access.go`). Frontend hanya menyembunyikan tombol.
 
 ---
 
-## 💻 Cara Menjalankan Projek Secara Tempatan (Local Development)
+## Menjalankan secara lokal
 
-### Langkah 1: Jalankan Backend (Golang)
+### Kebutuhan
 
-Buka terminal baharu, masuk ke direktori `backend`, dan jalankan pelayan:
+- Go sesuai `backend/go.mod`
+- Node.js 20+ dan npm
+- PostgreSQL dan Redis (bisa lewat Docker, lihat di bawah)
+
+### 1. Database dan Redis
+
+Cara paling cepat dengan Docker:
+
+```bash
+docker run -d --name jalcode-postgres-dev -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=jalcode_api -p 5432:5432 postgres:16-alpine
+docker run -d --name jalcode-redis-dev -p 6379:6379 redis:alpine
+```
+
+### 2. Backend
 
 ```bash
 cd backend
-go run main.go
+cp .env.example .env      # isi nilainya, minimal DB_*, JWT_SECRET, JWT_REFRESH_SECRET, ENCRYPTION_KEY
+go run main.go            # atau `air` untuk auto-reload
 ```
 
-### Langkah 2: Jalankan Frontend (Next.js)
+- API berjalan di `http://localhost:8080`, dokumentasi Swagger di `http://localhost:8080/api/docs/index.html`.
+- Tabel dibuat dan dimigrasi otomatis saat start (GORM AutoMigrate).
+- Saat database masih kosong, akun Founder pertama dibuat otomatis. Password-nya diambil dari `ADMIN_INITIAL_PASSWORD`. Kalau kosong, password acak dicetak sekali di log. Segera ganti setelah login.
 
-Buka terminal kedua, masuk ke direktori frontend, dan jalankan persekitaran pembangunan:
+Penjelasan setiap variabel ada di [`backend/.env.example`](backend/.env.example).
+
+### 3. Frontend
 
 ```bash
 cd frontend
+npm install
+echo "NEXT_PUBLIC_API_URL=http://localhost:8080" > .env.local
 npm run dev
 ```
+
+Buka `http://localhost:3000`.
+
+### Pengecekan sebelum commit
+
+```bash
+# backend
+cd backend && gofmt -l . && go vet ./... && go test ./...
+
+# frontend
+cd frontend && npx tsc --noEmit && npm run lint && npm run build
+```
+
+`gofmt -l .` harus tidak mengeluarkan apa-apa.
+
+---
+
+## Deploy
+
+### Backend (VPS, otomatis)
+
+Workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) berjalan setiap ada push ke `main` yang mengubah `backend/**`, atau bisa dijalankan manual dari tab **Actions**. Langkahnya:
+
+1. SSH ke VPS lalu `cd ~/jalcode-workspace`.
+2. `git reset --hard origin/main`. File yang tidak dilacak git (`backend/.env` dan file override lokal) tetap aman.
+3. `docker compose up -d --build` di folder `backend/`.
+4. Cek kesehatan ke `/api/docs/index.html`. Jika gagal, 50 baris log terakhir ditampilkan.
+
+Secrets GitHub yang dibutuhkan: `VPS_HOST`, `VPS_USERNAME`, `VPS_SSH_KEY`.
+
+Container di VPS:
+
+| Container            | Isi                                                                     |
+| -------------------- | ----------------------------------------------------------------------- |
+| `jalcode-api-server` | API Go (port 8080), dari `backend/docker-compose.yml`                    |
+| `jalcode-redis-server` | Redis untuk cache dashboard, hanya terbuka di `127.0.0.1`             |
+| `jalcode-postgres`   | PostgreSQL, dijalankan di folder `~/jalcode-workspace/backend` dan tidak didefinisikan di `docker-compose.yml` repo |
+
+Catatan produksi:
+
+- `.env` di VPS wajib berisi `APP_ENV=production`, `JWT_SECRET` dan `JWT_REFRESH_SECRET` yang berbeda dan tidak kosong (jika tidak, backend menolak start), serta `ENCRYPTION_KEY` 32 karakter.
+- **Jangan ganti `ENCRYPTION_KEY`** setelah ada data, karena kredensial klien yang sudah tersimpan tidak akan bisa dibuka.
+- Folder `backend/uploads` di-mount ke container. Ikutkan dalam backup bersama database.
+
+Backup database secara manual:
+
+```bash
+docker exec jalcode-postgres pg_dump -U <user_db> <nama_db> | gzip > backup-$(date +%F).sql.gz
+```
+
+### Frontend
+
+Frontend di-deploy terpisah dari backend. Set `NEXT_PUBLIC_API_URL` ke alamat API produksi saat build. Domain frontend harus terdaftar di `AllowOrigins` CORS di `backend/main.go`.
+
+---
+
+## Struktur folder
+
+```
+backend/
+  config/        koneksi PostgreSQL dan Redis
+  models/        skema tabel GORM (+ hook invalidasi cache)
+  dto/           bentuk request/response JSON
+  controllers/   logika endpoint, termasuk aturan akses (access.go)
+  routes/        daftar endpoint per modul
+  middleware/    auth JWT, role, rate-limit login, header keamanan, gzip
+  utils/         JWT, password, enkripsi, log aktivitas
+  docs/          Swagger hasil generate (jangan diedit manual)
+frontend/src/
+  app/           halaman (login, dashboard/[[...slug]])
+  components/    ui/, tables/, dashboard/, pdf/
+  utils/, types/, validations/
+  proxy.ts       guard login (pengganti middleware.ts di Next.js 16)
+```
+
+Setelah mengubah anotasi Swagger di controller, regenerasi dokumentasi:
+
+```bash
+cd backend && swag init
+```
+
+## Alur kerja Git
+
+1. Buat branch dari `main` (misalnya `fix/...`, `feat/...`, `chore/...`).
+2. Jalankan pengecekan di atas, lalu buka Pull Request ke `main`.
+3. Setelah merge, backend otomatis ter-deploy ke VPS.

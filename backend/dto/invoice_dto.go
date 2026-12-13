@@ -14,8 +14,8 @@ type InvoiceRequest struct {
 	ProjectID   uint                 `json:"project_id" binding:"required"`
 	Amount      float64              `json:"amount" binding:"required"`
 	Status      string               `json:"status" binding:"required"`
-	IssueDate   string               `json:"issue_date"` 
-	DueDate     string               `json:"due_date"`   
+	IssueDate   string               `json:"issue_date"`
+	DueDate     string               `json:"due_date"`
 	ServiceType string               `json:"service_type"`
 	Notes       string               `json:"notes"`
 	Items       []InvoiceItemRequest `json:"items"` // 🚀 ARRAY ITEM DARI FRONTEND

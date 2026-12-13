@@ -71,7 +71,7 @@ func GetInvoices(c *gin.Context) {
 			DueDate:       &inv.DueDate,
 			ServiceType:   inv.ServiceType,
 			Notes:         inv.Notes,
-			Items:         itemsRes, 
+			Items:         itemsRes,
 			CreatedAt:     inv.CreatedAt,
 		})
 	}
@@ -105,7 +105,7 @@ func CreateInvoice(c *gin.Context) {
 		now := time.Now()
 		issueDate = &now
 	}
-	
+
 	dueDate := parseDateStr(req.DueDate)
 	if dueDate == nil {
 		defaultDue := time.Now().AddDate(0, 0, 14)
@@ -132,7 +132,7 @@ func CreateInvoice(c *gin.Context) {
 		DueDate:       *dueDate,
 		ServiceType:   req.ServiceType,
 		Notes:         req.Notes,
-		Items:         newItems, 
+		Items:         newItems,
 	}
 
 	config.DB.Create(&invoice)
@@ -140,8 +140,10 @@ func CreateInvoice(c *gin.Context) {
 	if userIDObj, exists := c.Get("id"); exists {
 		var userID uint
 		switch v := userIDObj.(type) {
-		case float64: userID = uint(v)
-		case uint: userID = v
+		case float64:
+			userID = uint(v)
+		case uint:
+			userID = v
 		}
 		utils.LogActivity(userID, "Menerbitkan tagihan baru", invoiceNumber)
 	}
@@ -180,11 +182,15 @@ func UpdateInvoice(c *gin.Context) {
 
 	invoice.Amount = req.Amount
 	invoice.Status = req.Status
-	invoice.ServiceType = req.ServiceType 
+	invoice.ServiceType = req.ServiceType
 	invoice.Notes = req.Notes
 
-	if iDate := parseDateStr(req.IssueDate); iDate != nil { invoice.IssueDate = *iDate }
-	if dDate := parseDateStr(req.DueDate); dDate != nil { invoice.DueDate = *dDate }
+	if iDate := parseDateStr(req.IssueDate); iDate != nil {
+		invoice.IssueDate = *iDate
+	}
+	if dDate := parseDateStr(req.DueDate); dDate != nil {
+		invoice.DueDate = *dDate
+	}
 
 	// 🚀 HAPUS ITEMS LAMA & GANTI DENGAN YANG BARU (Agar sinkron jika ada yang dihapus di frontend)
 	config.DB.Where("invoice_id = ?", invoice.ID).Delete(&models.InvoiceItem{})
@@ -206,8 +212,10 @@ func UpdateInvoice(c *gin.Context) {
 	if userIDObj, exists := c.Get("id"); exists {
 		var userID uint
 		switch v := userIDObj.(type) {
-		case float64: userID = uint(v)
-		case uint: userID = v
+		case float64:
+			userID = uint(v)
+		case uint:
+			userID = v
 		}
 		if oldStatus != invoice.Status {
 			utils.LogActivity(userID, "Mengubah status pembayaran", invoice.InvoiceNumber+" menjadi "+invoice.Status)
@@ -253,7 +261,7 @@ func DeleteInvoice(c *gin.Context) {
 // @Router /api/invoices/{id}/profit [post]
 func SaveProfitSharing(c *gin.Context) {
 	invoiceIDStr := c.Param("id")
-	
+
 	// Gunakan library bawaan "strconv" yang lebih aman
 	importStrconv, errConv := strconv.ParseUint(invoiceIDStr, 10, 32)
 	if errConv != nil {
