@@ -1,0 +1,2 @@
+# File Go selalu LF agar gofmt -l bersih juga di Windows (core.autocrlf=true).
+*.go text eol=lf
