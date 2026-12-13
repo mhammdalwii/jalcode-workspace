@@ -83,6 +83,15 @@ export interface TaskComment {
   created_at: string;
 }
 
+export interface ContentComment {
+  id: number;
+  content_id: number;
+  author_id?: number | null;
+  author?: TaskPerson | null;
+  body: string;
+  created_at: string;
+}
+
 export type NotificationType =
   | "task_assigned"
   | "task_review"
@@ -96,7 +105,10 @@ export type NotificationType =
   | "content_rejected"
   | "content_review"
   | "content_revision"
-  | "content_assigned";
+  | "content_assigned"
+  | "content_comment"
+  | "content_due_soon"
+  | "content_overdue";
 
 export interface AppNotification {
   id: number;
@@ -157,6 +169,8 @@ export interface ContentPlan {
   publish_date: string | null;
   pics: TeamMember[];
   notes: string;
+  /** Jumlah komentar diskusi. */
+  comment_count?: number;
   /** Pembuat konten (null untuk data lama). */
   created_by_id?: number | null;
   created_at: string;

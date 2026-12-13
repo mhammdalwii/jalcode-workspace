@@ -32,5 +32,7 @@ type ContentResponse struct {
 	PICs        []TeamMemberResponse `json:"pics"`
 	Notes       string               `json:"notes"`
 	CreatedByID *uint                `json:"created_by_id"`
-	CreatedAt   time.Time            `json:"created_at"`
+	// Jumlah komentar (hanya di daftar konten).
+	CommentCount int64     `json:"comment_count"`
+	CreatedAt    time.Time `json:"created_at"`
 }

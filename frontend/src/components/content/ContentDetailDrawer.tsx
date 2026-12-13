@@ -5,7 +5,9 @@ import type { ContentPlan } from "@/types";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { Avatar, Badge, Drawer, IconButton, cn, formatDate, statusTone } from "@/components/ui/kit";
 import { CONTENT_STATUSES, PRIORITY_TONE, contentPermissions, contentStatusLabel, isContentOverdue, platformTone, platformsOf, PILLAR_OPTIONS, type ContentViewer } from "@/utils/contentAccess";
+import { mutate as mutateSWR } from "swr";
 import ContentStatusActions, { type ContentStatusChange } from "./ContentStatusActions";
+import ContentComments, { contentCommentsKey } from "./ContentComments";
 
 interface ContentDetailDrawerProps {
   content: ContentPlan | null;
@@ -14,6 +16,8 @@ interface ContentDetailDrawerProps {
   onEdit: (content: ContentPlan) => void;
   onDelete: (id: number) => void;
   onStatusChange: ContentStatusChange;
+  /** Dipanggil setelah komentar berubah (menyegarkan jumlah komentar di papan/daftar). */
+  onCommentsChanged: () => void;
 }
 
 const LONG_DATE: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", year: "numeric" };
@@ -37,9 +41,15 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
 }
 
 /** Detail lengkap satu konten: brief, caption siap salin, aset, jadwal, dan aksi tahap. */
-export default function ContentDetailDrawer({ content, viewer, onClose, onEdit, onDelete, onStatusChange }: ContentDetailDrawerProps) {
+export default function ContentDetailDrawer({ content, viewer, onClose, onEdit, onDelete, onStatusChange, onCommentsChanged }: ContentDetailDrawerProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   if (!content) return null;
+
+  // Alasan tolak/revisi ikut tercatat sebagai komentar: segarkan diskusinya setelah aksi
+  const changeStatus: ContentStatusChange = async (id, status, reason) => {
+    await onStatusChange(id, status, reason);
+    if (reason) void mutateSWR(contentCommentsKey(id));
+  };
 
   const perms = contentPermissions(content, viewer);
   const stage = CONTENT_STATUSES.find((s) => s.id === content.status);
@@ -72,7 +82,7 @@ export default function ContentDetailDrawer({ content, viewer, onClose, onEdit, 
         }
       >
         <div className="space-y-6">
-          <ContentStatusActions content={content} viewer={viewer} onStatusChange={onStatusChange} className="rounded-xl border border-slate-200/70 bg-slate-50/60 p-2.5" />
+          <ContentStatusActions content={content} viewer={viewer} onStatusChange={changeStatus} className="rounded-xl border border-slate-200/70 bg-slate-50/60 p-2.5" />
 
           {overdue && (
             <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
@@ -173,6 +183,8 @@ export default function ContentDetailDrawer({ content, viewer, onClose, onEdit, 
               <p className="rounded-xl border border-dashed border-slate-200 px-3 py-3 text-sm text-slate-500">Belum ada brief.</p>
             )}
           </section>
+
+          <ContentComments contentId={content.id} isAdmin={viewer.isAdmin} currentUserId={viewer.currentUserId} onChanged={onCommentsChanged} />
 
           <p className="text-[11px] text-slate-400">Dibuat {formatDate(content.created_at)}</p>
         </div>

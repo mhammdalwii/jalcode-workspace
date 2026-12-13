@@ -20,5 +20,9 @@ func ContentRoutes(r *gin.Engine) {
 		// Hak pindah status diperiksa di controller (checkContentTransition): Founder menyetujui ide,
 		// PIC mengajukan review, Admin memindahkan tahap.
 		contentGroup.PATCH("/:id/status", controllers.UpdateContentStatus)
+
+		contentGroup.GET("/:id/comments", controllers.GetContentComments)
+		contentGroup.POST("/:id/comments", controllers.CreateContentComment)
+		contentGroup.DELETE("/:id/comments/:commentId", controllers.DeleteContentComment)
 	}
 }

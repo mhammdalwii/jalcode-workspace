@@ -31,6 +31,9 @@ const TYPE_STYLE: Record<NotificationType, { icon: LucideIcon; tone: string }> =
   content_review: { icon: ClipboardCheck, tone: "bg-blue-50 text-blue-600" },
   content_revision: { icon: PenLine, tone: "bg-orange-50 text-orange-600" },
   content_assigned: { icon: UserPlus, tone: "bg-primary/[0.08] text-primary" },
+  content_comment: { icon: MessageSquare, tone: "bg-blue-50 text-blue-600" },
+  content_due_soon: { icon: CalendarClock, tone: "bg-amber-50 text-amber-600" },
+  content_overdue: { icon: AlertTriangle, tone: "bg-red-50 text-red-600" },
 };
 
 interface NotificationBellProps {

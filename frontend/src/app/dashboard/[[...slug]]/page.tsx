@@ -1322,6 +1322,7 @@ export default function DashboardPage() {
           onEdit={(c) => openContentForm(c)}
           onDelete={(id) => deleteFromDashboard("contents", "contents", id, "Konten dihapus")}
           onStatusChange={changeContentStatus}
+          onCommentsChanged={() => void mutateDashboard()}
         />
       )}
       {isInvoiceModalOpen && <InvoiceModal isOpen onClose={() => setIsInvoiceModalOpen(false)} onSuccess={mutateDashboard} editData={editingInvoice} projects={projects} />}

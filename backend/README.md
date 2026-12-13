@@ -51,6 +51,7 @@ Admin = Founder atau Admin. "Login" = semua user yang sudah login, dengan aturan
 |          | `POST`, `PUT /:id`, kredensial (`/api/clients/:client_id/credentials`, `DELETE /api/credentials/:id`) | Admin               |
 |          | `DELETE /api/clients/:id`                                                                         | Founder                                  |
 | Konten   | `GET`, `POST`, `PUT /:id`, `DELETE /:id` di `/api/contents`                                       | Login (Member hanya miliknya)            |
+|          | `GET`, `POST /api/contents/:id/comments`, `DELETE /api/contents/:id/comments/:commentId` | Login (hapus: penulis atau Admin) |
 |          | `PATCH /api/contents/:id/status`: setujui/tolak ide (Founder), ajukan review/tarik kembali & ajukan ulang ide yang ditolak (PIC/pembuat), pindah tahap lain (Admin) | Lihat kolom kiri |
 | Rapat    | `GET /api/meetings/`, `PATCH /api/meetings/actions/:action_id/status`                             | Login (Member hanya action item miliknya)|
 |          | `POST`, `PUT /:id`, `DELETE /:id`                                                                 | Admin                                    |
@@ -72,7 +73,7 @@ Detail request dan response ada di Swagger.
 
 - **Migrasi** berjalan otomatis saat start (`AutoMigrate` di `main.go`). Perubahan data yang perlu SQL manual ditaruh tepat setelahnya dan harus aman dijalankan berulang kali.
 - **Cache dashboard** disimpan di Redis dengan key `dashboard_utama_data`. Cache dihapus otomatis oleh hook `AfterSave`/`AfterDelete` di model. Model baru yang tampil di dashboard perlu hook yang sama.
-- **Notifikasi** dibuat lewat `notifyTask` (`controllers/notification_controller.go`); pelaku tidak pernah diberi notifikasi atas aksinya sendiri. Pengingat tenggat berjalan tiap jam di background (`StartTaskReminders`) dan memakai zona waktu dari env `TZ`.
+- **Notifikasi** dibuat lewat `notifyTask` (`controllers/notification_controller.go`); pelaku tidak pernah diberi notifikasi atas aksinya sendiri. Notifikasi konten lewat `notifyContent` (`controllers/content_notify.go`). Pengingat tenggat tugas dan jadwal tayang konten (`RunContentReminders`) berjalan tiap jam di background (`StartTaskReminders`), masing-masing sekali per jadwal, dan memakai zona waktu dari env `TZ`.
 - **Update dengan relasi ter-preload**: jangan `DB.Model(&obj).Updates(...)` jika `obj` memuat relasi belongs-to (mis. `Assignee`), karena GORM ikut menyimpan relasi lama dan menimpa foreign key. Pakai `DB.Model(&models.X{ID: obj.ID})`.
 - **ID dari URL** harus di-parse ke angka (`strconv.ParseUint`) sebelum dipakai di query GORM.
 - **File lampiran** (`/uploads/...`) tidak disajikan terbuka. Database menyimpan URL polos; saat dibaca, hook `Attachment.AfterFind` menambahkan tanda tangan `?exp=&sig=` (berlaku 24–48 jam, `filesign`). Link tanpa tanda tangan atau yang kedaluwarsa ditolak 403. Menghapus lampiran juga menghapus file fisiknya.
