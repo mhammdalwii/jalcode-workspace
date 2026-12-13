@@ -16,7 +16,7 @@ func SetupTeamRoutes(r *gin.Engine) {
 
 		teamGroup.POST("/", middleware.RequireRoles("Founder", "Admin"), controllers.CreateTeamMember)
 		teamGroup.PUT("/:id", middleware.RequireRoles("Founder", "Admin"), controllers.UpdateTeamMember)
-		teamGroup.DELETE("/:id", middleware.RequireRoles("Founder", "Admin"), controllers.DeleteTeamMember)
+		teamGroup.DELETE("/:id", middleware.RequireFounder, controllers.DeleteTeamMember)
 		teamGroup.PUT("/:id/reset-password", middleware.RequireRoles("Founder", "Admin"), controllers.ResetTeamPassword)
 	}
 }

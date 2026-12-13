@@ -5,6 +5,12 @@ export const getUserRole = (): string | null => {
   return Cookies.get("role") || null;
 };
 
+/** Role pengelola (Founder/Admin). Role lain adalah jabatan anggota biasa dengan akses Member. */
+export const isPrivilegedRole = (role?: string | null): boolean => {
+  const r = (role ?? "").trim().toLowerCase();
+  return r === "founder" || r === "admin";
+};
+
 // Fungsi bantuan untuk menyembunyikan/menampilkan tombol CRUD
 export const isAdminOrFounder = (): boolean => {
   const role = Cookies.get("role");

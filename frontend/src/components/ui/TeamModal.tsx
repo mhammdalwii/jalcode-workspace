@@ -11,9 +11,27 @@ interface TeamModalProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   setFormData: (data: any) => void;
   isEditMode: boolean;
+  /** Boleh memberi role Admin/Founder (khusus Founder). */
+  canAssignPrivileged?: boolean;
+  /** Role tidak bisa diubah (Admin mengedit akunnya sendiri). */
+  lockRole?: boolean;
 }
 
-export default function TeamModal({ isOpen, onClose, onSubmit, isSubmitting, formData, setFormData, isEditMode }: TeamModalProps) {
+const MEMBER_ROLES = [
+  { value: "Mobile Application Engineer", label: "Mobile Application Engineer" },
+  { value: "Visual Designer", label: "Visual Designer" },
+  { value: "Product Designer", label: "Product Designer" },
+  { value: "Web Engineer Backend", label: "Backend" },
+  { value: "Web Engineer Frontend", label: "Frontend" },
+];
+const PRIVILEGED_ROLES = [
+  { value: "Founder", label: "Founder" },
+  { value: "Admin", label: "Admin & Social Media Manager" },
+];
+
+export default function TeamModal({ isOpen, onClose, onSubmit, isSubmitting, formData, setFormData, isEditMode, canAssignPrivileged = false, lockRole = false }: TeamModalProps) {
+  // Admin tidak melihat pilihan Admin/Founder, kecuali role itu sudah terpasang (ditampilkan terkunci)
+  const roleOptions = canAssignPrivileged || lockRole ? [...PRIVILEGED_ROLES, ...MEMBER_ROLES] : MEMBER_ROLES;
   return (
     <Modal
       isOpen={isOpen}
@@ -38,15 +56,17 @@ export default function TeamModal({ isOpen, onClose, onSubmit, isSubmitting, for
           <input id="team-name" type="text" required autoFocus className={inputClass()} placeholder="Nama lengkap anggota" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
         </Field>
 
-        <Field label="Divisi / role" htmlFor="team-role">
-          <select id="team-role" className={selectClass()} value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })}>
-            <option value="Founder">Founder</option>
-            <option value="Admin">Admin & Social Media Manager</option>
-            <option value="Mobile Application Engineer">Mobile Application Engineer</option>
-            <option value="Visual Designer">Visual Designer</option>
-            <option value="Product Designer">Product Designer</option>
-            <option value="Web Engineer Backend">Backend</option>
-            <option value="Web Engineer Frontend">Frontend</option>
+        <Field
+          label="Divisi / role"
+          htmlFor="team-role"
+          hint={lockRole ? "Role akunmu hanya bisa diubah oleh Founder." : !canAssignPrivileged ? "Role Admin dan Founder hanya bisa diberikan oleh Founder." : undefined}
+        >
+          <select id="team-role" className={selectClass()} value={formData.role} disabled={lockRole} onChange={(e) => setFormData({ ...formData, role: e.target.value })}>
+            {roleOptions.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
           </select>
         </Field>
 

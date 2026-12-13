@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -59,3 +60,14 @@ func RequireRoles(allowedRoles ...string) gin.HandlerFunc {
 
 // RequireAdmin = hanya Founder atau Admin.
 var RequireAdmin = RequireRoles(RoleFounder, RoleAdmin)
+
+// RequireFounder = hanya Founder. Dipakai untuk hal yang menyangkut uang pemilik, identitas
+// agensi, penghapusan data permanen, dan pengaturan siapa yang menjadi Admin.
+var RequireFounder = RequireRoles(RoleFounder)
+
+// IsPrivilegedRole: role yang memberi akses pengelola (Founder/Admin). Role lain adalah
+// jabatan anggota biasa (mis. "Visual Designer") dengan akses Member.
+func IsPrivilegedRole(role string) bool {
+	r := strings.TrimSpace(role)
+	return strings.EqualFold(r, RoleFounder) || strings.EqualFold(r, RoleAdmin)
+}

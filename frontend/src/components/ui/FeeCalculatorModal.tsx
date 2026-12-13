@@ -10,9 +10,11 @@ interface FeeCalculatorModalProps {
   onClose: () => void;
   invoice: Invoice | null;
   project: Project | undefined;
+  /** Hanya lihat (Admin): menyimpan pembagian komisi khusus Founder. */
+  readOnly?: boolean;
 }
 
-export default function FeeCalculatorModal({ isOpen, onClose, invoice, project }: FeeCalculatorModalProps) {
+export default function FeeCalculatorModal({ isOpen, onClose, invoice, project, readOnly = false }: FeeCalculatorModalProps) {
   const [agencyPct, setAgencyPct] = useState(20);
   const [memberPcts, setMemberPcts] = useState<Record<number, number>>({});
   const [isSaving, setIsSaving] = useState(false);
@@ -129,15 +131,17 @@ export default function FeeCalculatorModal({ isOpen, onClose, invoice, project }
       icon={Calculator}
       size="lg"
       title="Kalkulator profit sharing"
-      description={`Invoice ${invoice.invoice_number}`}
+      description={readOnly ? `Invoice ${invoice.invoice_number} · hanya lihat, pembagian diatur Founder` : `Invoice ${invoice.invoice_number}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={isSaving}>
             Tutup
           </Button>
-          <Button icon={Save} onClick={handleSaveToDB} loading={isSaving} disabled={isLoading || memberCount === 0}>
-            {isSaving ? "Menyimpan..." : "Kunci & simpan komisi"}
-          </Button>
+          {!readOnly && (
+            <Button icon={Save} onClick={handleSaveToDB} loading={isSaving} disabled={isLoading || memberCount === 0}>
+              {isSaving ? "Menyimpan..." : "Kunci & simpan komisi"}
+            </Button>
+          )}
         </>
       }
     >
@@ -178,8 +182,9 @@ export default function FeeCalculatorModal({ isOpen, onClose, invoice, project }
               max="100"
               step="5"
               value={agencyPct}
+              disabled={readOnly}
               onChange={(e) => setAgencyPct(Number(e.target.value))}
-              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-primary"
+              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-primary disabled:cursor-not-allowed disabled:opacity-60"
             />
           </div>
 
@@ -238,6 +243,7 @@ export default function FeeCalculatorModal({ isOpen, onClose, invoice, project }
                           max="100"
                           aria-label={`Persentase ${member.name}`}
                           value={mPct}
+                          disabled={readOnly}
                           onChange={(e) => handleMemberPctChange(member.id, Number(e.target.value))}
                           className="w-10 bg-transparent text-center text-sm font-semibold tabular-nums text-slate-700 focus:outline-none"
                         />

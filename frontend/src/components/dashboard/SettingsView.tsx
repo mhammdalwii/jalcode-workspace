@@ -28,6 +28,8 @@ type SecurityFormValues = z.infer<typeof securitySchema>;
 
 interface SettingsViewProps {
   onSuccess: () => void;
+  /** Profil agensi (logo, nama, kontak di dokumen) hanya diubah Founder. */
+  canEditAgency?: boolean;
 }
 
 type SubTab = "profile" | "security" | "categories";
@@ -73,7 +75,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(function 
   );
 });
 
-export default function SettingsView({ onSuccess }: SettingsViewProps) {
+export default function SettingsView({ onSuccess, canEditAgency = false }: SettingsViewProps) {
   const [activeSubTab, setActiveSubTab] = useState<SubTab>("profile");
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -136,7 +138,7 @@ export default function SettingsView({ onSuccess }: SettingsViewProps) {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAdmin) return toast.error("Hanya Admin/Founder yang dapat mengubah profil!");
+    if (!canEditAgency) return toast.error("Hanya Founder yang dapat mengubah profil agensi");
     setIsSubmittingProfile(true);
     try {
       const res = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/agency/`, { method: "PUT", body: JSON.stringify(profileData) });
@@ -208,6 +210,12 @@ export default function SettingsView({ onSuccess }: SettingsViewProps) {
     }
   };
 
+  const profileReadOnlyBadge = !canEditAgency && (
+    <Badge tone="yellow" className="gap-1">
+      <Lock size={12} /> Hanya Founder yang dapat mengubah
+    </Badge>
+  );
+
   const readOnlyBadge = !isAdmin && (
     <Badge tone="yellow" className="gap-1">
       <Lock size={12} /> Mode hanya lihat
@@ -241,15 +249,15 @@ export default function SettingsView({ onSuccess }: SettingsViewProps) {
 
         {activeSubTab === "profile" && (
           <form onSubmit={handleSaveProfile} className="animate-in space-y-5">
-            <SettingsCard title="Logo agensi" description="Logo tampil di Invoice dan dokumen. Disarankan rasio kotak (1:1), maksimal 2MB." aside={readOnlyBadge}>
+            <SettingsCard title="Logo agensi" description="Logo tampil di Invoice dan dokumen. Disarankan rasio kotak (1:1), maksimal 2MB." aside={profileReadOnlyBadge}>
               <div className="flex items-center gap-5">
                 <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={profileData.logo || "/logo/logoRemove.png"} alt="Logo" className="h-full w-full object-contain" />
                 </div>
                 <div>
-                  <input type="file" accept="image/*" ref={fileInputRef} onChange={handleLogoChange} className="hidden" disabled={!isAdmin} />
-                  {isAdmin ? (
+                  <input type="file" accept="image/*" ref={fileInputRef} onChange={handleLogoChange} className="hidden" disabled={!canEditAgency} />
+                  {canEditAgency ? (
                     <>
                       <Button variant="secondary" icon={Upload} onClick={() => fileInputRef.current?.click()}>
                         Pilih Logo Baru
@@ -258,7 +266,7 @@ export default function SettingsView({ onSuccess }: SettingsViewProps) {
                     </>
                   ) : (
                     <p className="flex items-center gap-2 text-sm text-slate-500">
-                      <Info size={14} /> Hanya Admin yang mengubah logo.
+                      <Info size={14} /> Hanya Founder yang dapat mengubah logo.
                     </p>
                   )}
                 </div>
@@ -269,7 +277,7 @@ export default function SettingsView({ onSuccess }: SettingsViewProps) {
               title="Profil agensi"
               description="Perbarui informasi dasar perusahaan yang akan tampil di Invoice."
               footer={
-                isAdmin && (
+                canEditAgency && (
                   <Button type="submit" icon={Save} loading={isSubmittingProfile}>
                     {isSubmittingProfile ? "Menyimpan…" : "Simpan Perubahan"}
                   </Button>
@@ -278,16 +286,16 @@ export default function SettingsView({ onSuccess }: SettingsViewProps) {
             >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Nama Founder / CEO" htmlFor="set-name">
-                  <input id="set-name" type="text" value={profileData.name} onChange={(e) => setProfileData({ ...profileData, name: e.target.value })} disabled={!isAdmin} className={inputClass()} />
+                  <input id="set-name" type="text" value={profileData.name} onChange={(e) => setProfileData({ ...profileData, name: e.target.value })} disabled={!canEditAgency} className={inputClass()} />
                 </Field>
                 <Field label="Nama Agensi / Perusahaan" htmlFor="set-company">
-                  <input id="set-company" type="text" value={profileData.company} onChange={(e) => setProfileData({ ...profileData, company: e.target.value })} disabled={!isAdmin} className={inputClass()} />
+                  <input id="set-company" type="text" value={profileData.company} onChange={(e) => setProfileData({ ...profileData, company: e.target.value })} disabled={!canEditAgency} className={inputClass()} />
                 </Field>
                 <Field label="Email kontak" htmlFor="set-email">
-                  <input id="set-email" type="email" value={profileData.email} onChange={(e) => setProfileData({ ...profileData, email: e.target.value })} disabled={!isAdmin} className={inputClass()} />
+                  <input id="set-email" type="email" value={profileData.email} onChange={(e) => setProfileData({ ...profileData, email: e.target.value })} disabled={!canEditAgency} className={inputClass()} />
                 </Field>
                 <Field label="Nomor WhatsApp / Telepon" htmlFor="set-phone">
-                  <input id="set-phone" type="text" inputMode="tel" value={profileData.phone} onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })} disabled={!isAdmin} className={inputClass()} />
+                  <input id="set-phone" type="text" inputMode="tel" value={profileData.phone} onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })} disabled={!canEditAgency} className={inputClass()} />
                 </Field>
               </div>
             </SettingsCard>

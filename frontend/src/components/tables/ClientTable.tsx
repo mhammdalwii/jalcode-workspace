@@ -9,10 +9,12 @@ interface ClientTableProps {
   onEdit: (client: Client) => void;
   onDelete: (id: number) => void;
   isAdmin?: boolean;
+  /** Hapus klien: khusus Founder. */
+  canDelete?: boolean;
   onOpenVault: (client: Client) => void;
 }
 
-export default function ClientTable({ clients, onEdit, onDelete, isAdmin, onOpenVault }: ClientTableProps) {
+export default function ClientTable({ clients, onEdit, onDelete, isAdmin, canDelete = false, onOpenVault }: ClientTableProps) {
   const [deleteModalId, setDeleteModalId] = useState<number | null>(null);
 
   if (!clients || clients.length === 0) {
@@ -71,7 +73,7 @@ export default function ClientTable({ clients, onEdit, onDelete, isAdmin, onOpen
                     <div className={table.actions}>
                       <IconButton icon={KeyRound} label="Buka Brankas Kredensial" tone="success" onClick={() => onOpenVault(c)} />
                       <IconButton icon={Pencil} label="Edit klien" tone="primary" onClick={() => onEdit(c)} />
-                      <IconButton icon={Trash2} label="Hapus klien" tone="danger" onClick={() => setDeleteModalId(c.id)} />
+                      {canDelete && <IconButton icon={Trash2} label="Hapus klien" tone="danger" onClick={() => setDeleteModalId(c.id)} />}
                     </div>
                   </td>
                 )}
