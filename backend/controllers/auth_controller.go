@@ -5,6 +5,7 @@ import (
 	"jalcode-api/dto"
 	"jalcode-api/middleware"
 	"jalcode-api/models"
+	"jalcode-api/utils"
 	"net/http"
 	"os"
 	"time"
@@ -20,6 +21,7 @@ func generateTokens(user models.TeamMember) (string, string, error) {
 	accessToken := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"id":   user.ID,
 		"role": user.Role,
+		"ver":  user.TokenVersion, // dicek RequireAuth: token hangus begitu password/role berubah
 		"exp":  time.Now().Add(time.Minute * 15).Unix(),
 	})
 	accessTokenString, err := accessToken.SignedString([]byte(os.Getenv("JWT_SECRET")))
@@ -78,6 +80,7 @@ func Register(c *gin.Context) {
 		return
 	}
 
+	utils.LogActivity(middleware.CurrentUserID(c), "Mendaftarkan akun", user.Name+" ("+user.Role+")")
 	c.JSON(http.StatusOK, gin.H{"message": "Registrasi berhasil"})
 }
 

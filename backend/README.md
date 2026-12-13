@@ -17,10 +17,10 @@ go run main.go         # atau: air
 
 ## Autentikasi
 
-1. `POST /api/auth/login` mengembalikan **access token** (60 menit) dan **refresh token** (7 hari).
+1. `POST /api/auth/login` mengembalikan **access token** (15 menit) dan **refresh token** (7 hari).
 2. Kirim access token di header `Authorization: Bearer <token>`.
 3. Saat access token kedaluwarsa, panggil `POST /api/auth/refresh`.
-4. Mengganti password atau role menaikkan `token_version`, sehingga semua refresh token lama otomatis tidak berlaku.
+4. Mengganti password atau role menaikkan `token_version`. Setiap request mengecek versi ini (dan apakah akunnya masih ada), sehingga token lama, akun yang dihapus, dan perubahan role **langsung** berlaku. Role selalu dibaca dari database, bukan dari token. Status akun di-cache di Redis 5 menit (`auth:user:<id>`) dan dihapus otomatis setiap akun berubah.
 
 Login dibatasi (rate-limit) per IP. Akun baru hanya bisa dibuat oleh Founder lewat `POST /api/auth/register`.
 
@@ -74,5 +74,7 @@ Detail request dan response ada di Swagger.
 - **Notifikasi** dibuat lewat `notifyTask` (`controllers/notification_controller.go`); pelaku tidak pernah diberi notifikasi atas aksinya sendiri. Pengingat tenggat berjalan tiap jam di background (`StartTaskReminders`) dan memakai zona waktu dari env `TZ`.
 - **Update dengan relasi ter-preload**: jangan `DB.Model(&obj).Updates(...)` jika `obj` memuat relasi belongs-to (mis. `Assignee`), karena GORM ikut menyimpan relasi lama dan menimpa foreign key. Pakai `DB.Model(&models.X{ID: obj.ID})`.
 - **ID dari URL** harus di-parse ke angka (`strconv.ParseUint`) sebelum dipakai di query GORM.
+- **File lampiran** (`/uploads/...`) tidak disajikan terbuka. Database menyimpan URL polos; saat dibaca, hook `Attachment.AfterFind` menambahkan tanda tangan `?exp=&sig=` (berlaku 24–48 jam, `filesign`). Link tanpa tanda tangan atau yang kedaluwarsa ditolak 403. Menghapus lampiran juga menghapus file fisiknya.
+- **Riwayat aktivitas**: aksi sensitif (akun & role, reset password, klien, profil agensi, buka brankas kredensial, hapus tagihan, bagi hasil) dicatat lewat `utils.LogActivity`. Tambahkan untuk aksi sensitif baru.
 - **Swagger**: setelah mengubah anotasi, jalankan `swag init` lalu commit folder `docs/`.
 - Sebelum commit: `gofmt -l .` harus kosong, lalu `go vet ./...` dan `go test ./...`.

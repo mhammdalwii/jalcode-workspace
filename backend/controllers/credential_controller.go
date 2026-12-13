@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"jalcode-api/config"
+	"jalcode-api/middleware"
 	"jalcode-api/models"
 	"jalcode-api/utils"
 	"net/http"
@@ -166,5 +167,7 @@ func GetCredentials(c *gin.Context) {
 		})
 	}
 
+	// Membuka brankas = melihat password klien: selalu dicatat untuk audit
+	utils.LogActivity(middleware.CurrentUserID(c), "Membuka brankas kredensial", "Klien ID: "+clientID)
 	c.JSON(http.StatusOK, gin.H{"data": response})
 }

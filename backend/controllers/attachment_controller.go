@@ -3,6 +3,7 @@ package controllers
 import (
 	"fmt"
 	"jalcode-api/config"
+	"jalcode-api/filesign"
 	"jalcode-api/middleware"
 	"jalcode-api/models"
 	"net/http"
@@ -77,6 +78,7 @@ func UploadAttachment(c *gin.Context) {
 	}
 
 	config.DB.Create(&attachment)
+	attachment.FileURL = filesign.SignUploadURL(attachment.FileURL, time.Now())
 	c.JSON(http.StatusCreated, gin.H{"message": "File berhasil diunggah", "data": attachment})
 }
 
@@ -100,8 +102,14 @@ func DeleteAttachment(c *gin.Context) {
 		return
 	}
 
-	// Hapus catatan dari Database
-	config.DB.Delete(&attachment)
+	// Hapus catatan dari Database, lalu file fisiknya (agar tidak tertinggal di server)
+	if err := config.DB.Delete(&attachment).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus file"})
+		return
+	}
+	if name := filesign.FileName(attachment.FileURL); name != "" {
+		_ = os.Remove(filepath.Join("uploads", name))
+	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "File berhasil dihapus dari proyek"})
 }
