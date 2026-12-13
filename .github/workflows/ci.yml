@@ -71,6 +71,11 @@ jobs:
       - name: Install
         run: npm ci
 
+      # next-env.d.ts (deklarasi tipe gambar .png, route, dll) tidak di-commit karena dibuat
+      # otomatis oleh Next.js. Buat dulu di sini, kalau tidak tsc gagal mengenali import gambar.
+      - name: Generate tipe Next.js
+        run: npx next typegen
+
       - name: Cek tipe (TypeScript)
         run: npx tsc --noEmit
 
