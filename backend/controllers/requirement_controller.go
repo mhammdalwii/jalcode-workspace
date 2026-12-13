@@ -21,8 +21,8 @@ func GetRequirement(c *gin.Context) {
 	// Cari data berdasarkan ID Proyek, dan tarik juga daftar fiturnya (Preload)
 	if err := config.DB.Preload("Features").Where("project_id = ?", projectID).First(&requirement).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
-			"error": "Analisis kebutuhan belum dibuat untuk proyek ini", 
-			"data": nil,
+			"error": "Analisis kebutuhan belum dibuat untuk proyek ini",
+			"data":  nil,
 		})
 		return
 	}

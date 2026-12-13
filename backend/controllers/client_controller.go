@@ -19,7 +19,7 @@ import (
 // @Security BearerAuth
 // @Router /api/clients [post]
 func CreateClient(c *gin.Context) {
-	var req dto.ClientRequest 
+	var req dto.ClientRequest
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid: " + err.Error()})
@@ -39,7 +39,7 @@ func CreateClient(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan data klien"})
 		return
 	}
-	
+
 	c.JSON(http.StatusOK, gin.H{"message": "Data klien berhasil ditambahkan", "data": client})
 }
 
@@ -94,7 +94,7 @@ func UpdateClient(c *gin.Context) {
 		return
 	}
 
-	var req dto.ClientRequest 
+	var req dto.ClientRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid"})
 		return

@@ -10,12 +10,12 @@ import (
 	"os"
 )
 
-//  kunci rahasia dari .env
+// kunci rahasia dari .env
 func getSecretKey() []byte {
 	key := os.Getenv("ENCRYPTION_KEY")
 	if len(key) != 32 {
 		// Fallback sementara jika lupa set di .env
-		return []byte("JalcodeRahasiaSuperAman32Karaktr") 
+		return []byte("JalcodeRahasiaSuperAman32Karaktr")
 	}
 	return []byte(key)
 }

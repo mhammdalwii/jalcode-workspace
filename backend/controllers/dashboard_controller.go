@@ -50,8 +50,14 @@ func GetDashboardInit(c *gin.Context) {
 	go func() { defer wg.Done(); config.DB.Limit(1).Find(&agency) }()
 	go func() { defer wg.Done(); config.DB.Order("category asc").Find(&pricelists) }()
 	go func() { defer wg.Done(); config.DB.Order("name asc").Find(&categories) }()
-	go func() { defer wg.Done(); config.DB.Preload("TeamMembers").Preload("Client").Order("created_at desc").Find(&projects) }()
-	go func() { defer wg.Done(); config.DB.Preload("Items").Preload("Project").Preload("Project.Client").Find(&invoices) }()
+	go func() {
+		defer wg.Done()
+		config.DB.Preload("TeamMembers").Preload("Client").Order("created_at desc").Find(&projects)
+	}()
+	go func() {
+		defer wg.Done()
+		config.DB.Preload("Items").Preload("Project").Preload("Project.Client").Find(&invoices)
+	}()
 	go func() { defer wg.Done(); config.DB.Preload("PICs").Order("created_at desc").Find(&contents) }()
 
 	// Tunggu sampai kesembilan data selesai diambil...

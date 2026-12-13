@@ -10,7 +10,7 @@ import (
 // AgencyRoutes mengatur endpoint untuk profil perusahaan
 func AgencyRoutes(r *gin.Engine) {
 	agencyGroup := r.Group("/api/agency")
-	agencyGroup.Use(middleware.RequireAuth) 
+	agencyGroup.Use(middleware.RequireAuth)
 	{
 		agencyGroup.GET("/", controllers.GetAgencyProfile)
 		agencyGroup.PUT("/", middleware.RequireAdmin, controllers.UpdateAgencyProfile)

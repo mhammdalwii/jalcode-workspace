@@ -19,9 +19,9 @@ func ConnectRedis() {
 	// Deteksi Lingkungan
 	if redisHost == "" {
 		if os.Getenv("APP_ENV") == "production" {
-			redisHost = "jalcode-redis" 
+			redisHost = "jalcode-redis"
 		} else {
-			redisHost = "localhost" 
+			redisHost = "localhost"
 		}
 	}
 	if redisPort == "" {
@@ -39,9 +39,9 @@ func ConnectRedis() {
 	_, err := client.Ping(Ctx).Result()
 	if err != nil {
 		log.Println("⚠️ PERINGATAN: GAGAL TERHUBUNG KE REDIS. Sistem akan berjalan tanpa Caching. Error:", err)
-		RDB = nil 
+		RDB = nil
 	} else {
-		RDB = client 
+		RDB = client
 		log.Println("✅ TERHUBUNG KE REDIS SERVER (" + redisHost + ") - Caching Ready! ⚡")
 	}
 }

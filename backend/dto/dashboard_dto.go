@@ -8,7 +8,7 @@ type DashboardInitResponse struct {
 	Projects []models.Project     `json:"projects"`
 	Clients  []models.Client      `json:"clients"`
 	Mentees  []models.Mentee      `json:"mentees"`
-	Contents []ContentResponse    `json:"contents"` 
+	Contents []ContentResponse    `json:"contents"`
 	Invoices []models.Invoice     `json:"invoices"`
 	Agency   models.AgencyProfile `json:"agency"`
 }

@@ -2,8 +2,8 @@ package controllers
 
 import (
 	"jalcode-api/config"
-	"jalcode-api/middleware"
 	"jalcode-api/dto"
+	"jalcode-api/middleware"
 	"jalcode-api/models"
 	"net/http"
 	"time"
@@ -14,7 +14,7 @@ import (
 // Ambil semua daftar rapat
 func GetMeetings(c *gin.Context) {
 	var meetings []models.MeetingNote
-	
+
 	// 🚀 PRELOAD PICS (Banyak orang)
 	query := config.DB.Preload("ActionItems").Preload("ActionItems.PICs")
 
@@ -135,7 +135,7 @@ func UpdateMeeting(c *gin.Context) {
 // Hapus jurnal rapat
 func DeleteMeeting(c *gin.Context) {
 	id := c.Param("id")
-	
+
 	// Bersihkan juga relasi Many-to-Many sebelum hapus agar rapi
 	var meeting models.MeetingNote
 	if err := config.DB.Preload("ActionItems").First(&meeting, id).Error; err == nil {
@@ -155,7 +155,7 @@ func DeleteMeeting(c *gin.Context) {
 func ToggleActionItem(c *gin.Context) {
 	actionID := c.Param("action_id")
 	var actionItem models.MeetingActionItem
-	
+
 	if err := config.DB.First(&actionItem, actionID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Action Item tidak ditemukan"})
 		return

@@ -18,7 +18,7 @@ import (
 // @Router /api/agency/ [get]
 func GetAgencyProfile(c *gin.Context) {
 	var profile models.AgencyProfile
-	
+
 	if err := config.DB.First(&profile).Error; err != nil {
 		// Jika belum ada data di database, kirim data default via DTO
 		defaultProfile := dto.AgencyProfileResponse{
