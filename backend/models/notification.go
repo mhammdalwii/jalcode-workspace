@@ -13,8 +13,18 @@ const (
 	NotifTaskOverdue  = "task_overdue"  // lewat tenggat
 )
 
+// Jenis notifikasi kalender konten.
+const (
+	NotifContentIdea     = "content_idea"     // ide baru / diajukan ulang, menunggu persetujuan Founder
+	NotifContentApproved = "content_approved" // ide kamu disetujui
+	NotifContentRejected = "content_rejected" // ide kamu ditolak
+	NotifContentReview   = "content_review"   // konten siap direview
+	NotifContentRevision = "content_revision" // konten dikembalikan untuk direvisi
+	NotifContentAssigned = "content_assigned" // kamu menjadi PIC konten
+)
+
 // Notification adalah pemberitahuan untuk satu penerima.
-// TaskID/ProjectID sengaja tanpa foreign key: notifikasi tugas dihapus manual saat tugasnya dihapus.
+// TaskID/ProjectID/ContentID sengaja tanpa foreign key: notifikasinya dihapus manual saat tugas/konten dihapus.
 type Notification struct {
 	ID        uint        `json:"id" gorm:"primaryKey"`
 	UserID    uint        `json:"user_id" gorm:"not null;index:idx_notif_user_created,priority:1"`
@@ -26,6 +36,7 @@ type Notification struct {
 	Body      string      `json:"body" gorm:"type:text"`
 	TaskID    *uint       `json:"task_id" gorm:"index"`
 	ProjectID *uint       `json:"project_id"`
+	ContentID *uint       `json:"content_id" gorm:"index"`
 	ReadAt    *time.Time  `json:"read_at"`
 	CreatedAt time.Time   `json:"created_at" gorm:"index:idx_notif_user_created,priority:2"`
 }

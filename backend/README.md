@@ -20,7 +20,8 @@ go run main.go         # atau: air
 1. `POST /api/auth/login` mengembalikan **access token** (15 menit) dan **refresh token** (7 hari).
 2. Kirim access token di header `Authorization: Bearer <token>`.
 3. Saat access token kedaluwarsa, panggil `POST /api/auth/refresh`.
-4. Mengganti password atau role menaikkan `token_version`. Setiap request mengecek versi ini (dan apakah akunnya masih ada), sehingga token lama, akun yang dihapus, dan perubahan role **langsung** berlaku. Role selalu dibaca dari database, bukan dari token. Status akun di-cache di Redis 5 menit (`auth:user:<id>`) dan dihapus otomatis setiap akun berubah.
+4. Setiap login membuat satu sesi (klaim `sid`) yang diwariskan saat refresh. `POST /api/auth/logout` (body: `refresh_token`) mencabut sesi itu di Redis (`auth:revoked:<sid>`, 7 hari): access token dan refresh token perangkat tersebut langsung ditolak, sedangkan perangkat lain tetap login. `POST /api/auth/logout-all` mengakhiri semua sesi akun. Jika Redis tidak tersedia, logout mengakhiri semua sesi akun agar token tetap tidak bisa dipakai.
+5. Mengganti password atau role menaikkan `token_version`. Setiap request mengecek versi ini (dan apakah akunnya masih ada), sehingga token lama, akun yang dihapus, dan perubahan role **langsung** berlaku. Role selalu dibaca dari database, bukan dari token. Status akun di-cache di Redis 5 menit (`auth:user:<id>`) dan dihapus otomatis setiap akun berubah.
 
 Login dibatasi (rate-limit) per IP. Akun baru hanya bisa dibuat oleh Founder lewat `POST /api/auth/register`.
 
@@ -30,8 +31,8 @@ Admin = Founder atau Admin. "Login" = semua user yang sudah login, dengan aturan
 
 | Modul    | Endpoint                                                                                          | Akses                                    |
 | -------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Auth     | `POST /api/auth/login`, `POST /api/auth/refresh`                                                  | Publik                                   |
-|          | `PUT /api/auth/update-password`                                                                   | Login                                    |
+| Auth     | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`                         | Publik                                   |
+|          | `PUT /api/auth/update-password`, `POST /api/auth/logout-all`                                      | Login                                    |
 |          | `POST /api/auth/register`                                                                         | Founder                                  |
 | Dashboard| `GET /api/dashboard-utama`                                                                        | Login (isi menyesuaikan role)            |
 | Proyek   | `GET /api/projects/`, `GET /api/projects/:id`                                                     | Login                                    |
@@ -50,7 +51,7 @@ Admin = Founder atau Admin. "Login" = semua user yang sudah login, dengan aturan
 |          | `POST`, `PUT /:id`, kredensial (`/api/clients/:client_id/credentials`, `DELETE /api/credentials/:id`) | Admin               |
 |          | `DELETE /api/clients/:id`                                                                         | Founder                                  |
 | Konten   | `GET`, `POST`, `PUT /:id`, `DELETE /:id` di `/api/contents`                                       | Login (Member hanya miliknya)            |
-|          | `PATCH /api/contents/:id/status`                                                                  | Admin                                    |
+|          | `PATCH /api/contents/:id/status`: setujui/tolak ide (Founder), ajukan review/tarik kembali & ajukan ulang ide yang ditolak (PIC/pembuat), pindah tahap lain (Admin) | Lihat kolom kiri |
 | Rapat    | `GET /api/meetings/`, `PATCH /api/meetings/actions/:action_id/status`                             | Login (Member hanya action item miliknya)|
 |          | `POST`, `PUT /:id`, `DELETE /:id`                                                                 | Admin                                    |
 | Mentee   | `GET /api/mentees/`                                                                               | Login (Member hanya bimbingannya)        |

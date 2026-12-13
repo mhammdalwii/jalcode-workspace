@@ -23,7 +23,29 @@ function isHttps() {
   return typeof window !== "undefined" && window.location.protocol === "https:";
 }
 
-function clearSessionAndRedirect() {
+/**
+ * Keluar dari perangkat ini: sesi diakhiri di server (token yang mungkin tersalin ikut mati),
+ * lalu cookie dibersihkan. Jika server tidak terjangkau, pengguna tetap dikeluarkan di browser.
+ */
+export async function logout() {
+  const refreshToken = Cookies.get("refresh_token");
+  if (refreshToken) {
+    try {
+      await fetch(`${API}/api/auth/logout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+        keepalive: true,
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      // server tidak terjangkau: tetap keluar di sisi browser
+    }
+  }
+  clearSessionAndRedirect();
+}
+
+export function clearSessionAndRedirect() {
   Cookies.remove("token");
   Cookies.remove("refresh_token");
   Cookies.remove("role");

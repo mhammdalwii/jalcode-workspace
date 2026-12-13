@@ -17,7 +17,8 @@ func ContentRoutes(r *gin.Engine) {
 		contentGroup.POST("/", controllers.CreateContent)
 		contentGroup.PUT("/:id", controllers.UpdateContent)
 		contentGroup.DELETE("/:id", controllers.DeleteContent)
-		// Persetujuan/perpindahan status konten hanya Admin/Founder (anggota tetap bisa menambah & mengedit).
-		contentGroup.PATCH("/:id/status", middleware.RequireAdmin, controllers.UpdateContentStatus)
+		// Hak pindah status diperiksa di controller (checkContentTransition): Founder menyetujui ide,
+		// PIC mengajukan review, Admin memindahkan tahap.
+		contentGroup.PATCH("/:id/status", controllers.UpdateContentStatus)
 	}
 }

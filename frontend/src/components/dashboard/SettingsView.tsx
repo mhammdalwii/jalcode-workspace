@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, forwardRef } from "react";
-import { Save, Lock, Building, ShieldCheck, Upload, EyeOff, Eye, Info, ListTree, Plus, Trash2, Tag, type LucideIcon } from "lucide-react";
+import { Save, Lock, LogOut, Building, ShieldCheck, Upload, EyeOff, Eye, Info, ListTree, Plus, Trash2, Tag, type LucideIcon } from "lucide-react";
 import toast from "react-hot-toast";
 
 // IMPORT ZOD & REACT-HOOK-FORM
@@ -7,7 +7,7 @@ import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import { fetchWithAuth, storeSessionTokens } from "@/utils/fetchApi";
+import { clearSessionAndRedirect, fetchWithAuth, storeSessionTokens } from "@/utils/fetchApi";
 import { isAdminOrFounder } from "@/utils/auth";
 import { Category } from "@/types";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -98,6 +98,21 @@ export default function SettingsView({ onSuccess, canEditAgency = false }: Setti
   const [isSubmittingCategory, setIsSubmittingCategory] = useState(false);
 
   const [categoryToDelete, setCategoryToDelete] = useState<number | null>(null);
+  const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
+  const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
+
+  // Akhiri semua sesi akun ini (termasuk perangkat ini), lalu kembali ke halaman login
+  const logoutEverywhere = async () => {
+    setIsLoggingOutAll(true);
+    try {
+      const res = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/logout-all`, { method: "POST" });
+      if (!res.ok) throw new Error();
+      clearSessionAndRedirect();
+    } catch {
+      toast.error("Gagal mengakhiri sesi, coba lagi");
+      setIsLoggingOutAll(false);
+    }
+  };
   const [isDeletingCategory, setIsDeletingCategory] = useState(false);
 
   const {
@@ -354,7 +369,8 @@ export default function SettingsView({ onSuccess, canEditAgency = false }: Setti
         )}
 
         {activeSubTab === "security" && (
-          <form onSubmit={handleSubmit(onSubmitSecurity)} className="animate-in">
+          <div className="animate-in space-y-6">
+            <form onSubmit={handleSubmit(onSubmitSecurity)}>
             <SettingsCard
               title="Keamanan akun"
               description="Ganti kata sandi secara berkala untuk menjaga keamanan akun Workspace Anda."
@@ -378,9 +394,32 @@ export default function SettingsView({ onSuccess, canEditAgency = false }: Setti
                 </div>
               </div>
             </SettingsCard>
-          </form>
+            </form>
+
+            <SettingsCard
+              title="Sesi login"
+              description="Lupa logout di komputer lain, atau HP hilang? Akhiri semua sesi akun ini sekaligus. Anda juga akan keluar dari perangkat ini."
+              footer={
+                <Button variant="danger" icon={LogOut} onClick={() => setConfirmLogoutAll(true)}>
+                  Keluar dari semua perangkat
+                </Button>
+              }
+            >
+              <p className="max-w-md text-sm text-slate-600">Tombol Logout biasa hanya mengakhiri sesi di perangkat yang sedang dipakai. Perangkat lain tetap login sampai sesinya habis (maksimal 7 hari).</p>
+            </SettingsCard>
+          </div>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={confirmLogoutAll}
+        onClose={() => setConfirmLogoutAll(false)}
+        onConfirm={logoutEverywhere}
+        title="Keluar dari semua perangkat?"
+        message="Semua sesi akun ini akan diakhiri, termasuk di perangkat ini. Anda perlu login ulang di setiap perangkat."
+        confirmText="Ya, keluarkan semua"
+        isLoading={isLoggingOutAll}
+      />
 
       <ConfirmModal
         isOpen={categoryToDelete !== null}

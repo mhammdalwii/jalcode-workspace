@@ -1,195 +1,136 @@
 import { useState } from "react";
-import { contentPermissions } from "@/utils/contentAccess";
-import { Pencil, Trash2, Calendar, MessageSquare, Globe, AtSign, Check, X, XCircle, AlertTriangle, StickyNote, Hourglass } from "lucide-react";
+import { AlertTriangle, Calendar, Link2, Captions } from "lucide-react";
 import { ContentPlan } from "@/types";
-import ConfirmModal from "@/components/ui/ConfirmModal";
-import { AvatarStack, Badge, Button, Field, IconButton, Modal, cn, formatDate, textareaClass, type BadgeTone } from "@/components/ui/kit";
+import { AvatarStack, Badge, cn, formatDate } from "@/components/ui/kit";
+import ContentStatusActions, { type ContentStatusChange } from "@/components/content/ContentStatusActions";
+import { CONTENT_STATUSES, canMoveContent, dateKey, isContentOverdue, platformTone, platformsOf, type ContentViewer } from "@/utils/contentAccess";
+
+const PRIORITY_DOT: Record<string, string> = { Tinggi: "bg-red-500", Sedang: "bg-amber-400", Rendah: "bg-emerald-500" };
 
 interface ContentKanbanProps {
   contents: ContentPlan[];
-  onEdit: (content: ContentPlan) => void;
-  onDelete: (id: number) => void;
-  onStatusChange: (id: number, newStatus: string, reason?: string) => void;
-  isAdmin: boolean;
-  currentUserId?: number | null;
-  isFounder: boolean;
+  viewer: ContentViewer;
+  onOpen: (content: ContentPlan) => void;
+  onStatusChange: ContentStatusChange;
 }
 
-const COLUMNS = [
-  { id: "Ide", title: "Ideation", dot: "bg-violet-500" },
-  { id: "Drafting", title: "Drafting", dot: "bg-amber-500" },
-  { id: "Review", title: "Review", dot: "bg-blue-500" },
-  { id: "Terjadwal", title: "Terjadwal", dot: "bg-indigo-500" },
-  { id: "Publish", title: "Published", dot: "bg-emerald-500" },
-  { id: "Ditolak", title: "Ditolak", dot: "bg-red-500" },
-];
+export default function ContentKanban({ contents, viewer, onOpen, onStatusChange }: ContentKanbanProps) {
+  const [dragging, setDragging] = useState<ContentPlan | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<string | null>(null);
 
-export default function ContentKanban({ contents, onEdit, onDelete, onStatusChange, isAdmin, isFounder, currentUserId = null }: ContentKanbanProps) {
-  const [deleteModalId, setDeleteModalId] = useState<number | null>(null);
-  const [rejectModalId, setRejectModalId] = useState<number | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
+  // Penolakan wajib beralasan, jadi tidak lewat drag & drop
+  const canDrop = (col: string) => !!dragging && col !== "Ditolak" && canMoveContent(dragging, col, viewer);
 
-  const getPlatformStyle = (platform: string): { icon: React.ReactNode; tone: BadgeTone } => {
-    switch (platform.toLowerCase()) {
-      case "instagram":
-        return { icon: <AtSign size={11} />, tone: "pink" };
-      case "blog seo":
-        return { icon: <Globe size={11} />, tone: "green" };
-      default:
-        return { icon: <MessageSquare size={11} />, tone: "blue" };
-    }
-  };
-
-  const submitReject = () => {
-    if (rejectModalId !== null && rejectReason.trim() !== "") {
-      onStatusChange(rejectModalId, "Ditolak", rejectReason);
-      setRejectModalId(null);
-    }
+  const handleDrop = (e: React.DragEvent, col: string) => {
+    e.preventDefault();
+    setDragOverCol(null);
+    if (dragging && canDrop(col)) void onStatusChange(dragging.id, col);
+    setDragging(null);
   };
 
   return (
     <>
-      {/* Petunjuk khusus HP */}
-      <p className="px-4 pt-4 text-xs text-slate-500 sm:hidden">Geser ke samping untuk melihat kolom lain. Ubah status lewat pilihan di setiap kartu.</p>
+      <p className="px-4 pt-4 text-xs text-slate-500 sm:hidden">Geser ke samping untuk melihat tahap lain. Ketuk kartu untuk melihat brief & caption.</p>
       <div className="flex snap-x snap-mandatory scroll-px-4 items-start gap-3 overflow-x-auto p-4 sm:snap-none sm:gap-4">
-        {COLUMNS.map((col) => {
+        {CONTENT_STATUSES.map((col) => {
           const columnContents = contents.filter((c) => c.status === col.id);
+          const droppable = canDrop(col.id);
 
           return (
-            <section key={col.id} aria-label={`Kolom ${col.title}`} className="flex w-[85%] min-w-[260px] shrink-0 snap-start flex-col rounded-2xl border border-slate-200/70 bg-slate-50/70 sm:w-75 sm:min-w-75">
-              <header className="flex items-center gap-2 px-4 pb-2 pt-3.5">
-                <span className={cn("h-2 w-2 rounded-full", col.dot)} />
-                <h3 className="text-sm font-semibold text-slate-800">{col.title}</h3>
-                <span className="ml-auto rounded-full bg-surface px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-500 ring-1 ring-inset ring-slate-200/70">{columnContents.length}</span>
+            <section
+              key={col.id}
+              aria-label={`Tahap ${col.label}`}
+              onDragOver={(e) => {
+                if (!droppable) return;
+                e.preventDefault();
+                if (dragOverCol !== col.id) setDragOverCol(col.id);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOverCol(null);
+              }}
+              onDrop={(e) => handleDrop(e, col.id)}
+              className={cn(
+                "flex w-[85%] min-w-65 shrink-0 snap-start flex-col rounded-2xl border bg-slate-50/70 transition sm:w-72 sm:min-w-72",
+                dragOverCol === col.id ? "border-primary/40 bg-primary/[0.04] ring-2 ring-primary/15" : "border-slate-200/70",
+                dragging && !droppable && dragging.status !== col.id && "opacity-50",
+              )}
+            >
+              <header className="px-4 pb-2 pt-3.5">
+                <div className="flex items-center gap-2">
+                  <span className={cn("h-2 w-2 rounded-full", col.dot)} />
+                  <h3 className="text-sm font-semibold text-slate-800">{col.label}</h3>
+                  <span className="ml-auto rounded-full bg-surface px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-500 ring-1 ring-inset ring-slate-200/70">{columnContents.length}</span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-400">{col.hint}</p>
               </header>
 
               <div className="flex min-h-37.5 flex-col gap-2.5 p-2.5 pt-1.5">
                 {columnContents.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">Belum ada konten</div>
+                  <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">Kosong</div>
                 ) : (
                   columnContents.map((content) => {
-                    const isWaitingApproval = content.status === "Ide" && !isFounder;
-                    const isRejected = content.status === "Ditolak";
-                    const { canEdit, canDelete } = contentPermissions(content, isAdmin, currentUserId);
-
-                    // 🚀 PERBAIKAN: Pastikan platform adalah Array
-                    const platforms = Array.isArray(content.platform) ? content.platform : [content.platform];
+                    const platforms = platformsOf(content);
                     const pics = content.pics ?? [];
+                    const overdue = isContentOverdue(content);
+                    const isRejected = content.status === "Ditolak";
+                    const movable = CONTENT_STATUSES.some((s) => s.id !== "Ditolak" && canMoveContent(content, s.id, viewer));
+                    const notesAlert = isRejected || content.notes?.startsWith("✏️");
 
                     return (
                       <article
                         key={content.id}
-                        className={cn("group rounded-xl border bg-surface p-3.5 transition hover:shadow-md hover:shadow-slate-200/60", isRejected ? "border-red-200" : "border-slate-200/70 hover:border-slate-300")}
-                      >
-                        <div className="mb-2 flex items-start justify-between gap-2">
-                          {/* 🚀 PERBAIKAN: Mapping Platform Array */}
-                          <div className="flex flex-wrap gap-1">
-                            {platforms.map((plat, idx) => {
-                              const platformStyle = getPlatformStyle(plat);
-                              return (
-                                <Badge key={idx} tone={platformStyle.tone}>
-                                  {platformStyle.icon} {plat}
-                                </Badge>
-                              );
-                            })}
-                          </div>
-
-                          {(canEdit || canDelete) && (
-                            <div className="-mr-1.5 -mt-1 flex shrink-0 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
-                              {canEdit && <IconButton icon={Pencil} label="Edit konten" tone="primary" size={14} onClick={() => onEdit(content)} />}
-                              {canDelete && <IconButton icon={Trash2} label="Hapus konten" tone="danger" size={14} onClick={() => setDeleteModalId(content.id)} />}
-                            </div>
-                          )}
-                        </div>
-
-                        <h4 className="mb-2 text-sm font-semibold leading-snug text-slate-900">{content.title}</h4>
-
-                        {content.notes && (
-                          <div className={cn("mb-3 rounded-lg border p-2.5 text-xs", isRejected ? "border-red-100 bg-red-50/70 text-red-700" : "border-slate-200/70 bg-slate-50/70 text-slate-600")}>
-                            <div className={cn("mb-1 flex items-center gap-1 text-[11px] font-semibold", isRejected ? "text-red-600" : "text-slate-400")}>
-                              {isRejected ? <AlertTriangle size={12} /> : <StickyNote size={12} />}
-                              {isRejected ? "Catatan penolakan" : "Catatan"}
-                            </div>
-                            <p className="line-clamp-4 whitespace-pre-line leading-relaxed" title={content.notes}>
-                              {content.notes}
-                            </p>
-                          </div>
+                        draggable={movable}
+                        onDragStart={(e) => {
+                          setDragging(content);
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/plain", String(content.id));
+                        }}
+                        onDragEnd={() => {
+                          setDragging(null);
+                          setDragOverCol(null);
+                        }}
+                        className={cn(
+                          "rounded-xl border bg-surface p-3 transition hover:shadow-md hover:shadow-slate-200/60",
+                          isRejected ? "border-red-200" : overdue ? "border-red-200/80" : "border-slate-200/70 hover:border-slate-300",
+                          movable && "cursor-grab active:cursor-grabbing",
                         )}
-
-                        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                          <div className="flex min-w-0 items-center gap-2">
-                            {pics.length > 0 ? (
-                              <>
-                                <AvatarStack names={pics.map((p) => p.name)} max={3} />
-                                <span className="truncate text-xs text-slate-500" title={pics.map((p) => p.name).join(", ")}>
-                                  {pics.map((p) => p.name.split(" ")[0]).join(", ")}
-                                </span>
-                              </>
-                            ) : (
-                              <span className="text-xs text-slate-400">Belum ada PIC</span>
-                            )}
+                      >
+                        <button type="button" onClick={() => onOpen(content)} className="block w-full text-left">
+                          <div className="mb-2 flex flex-wrap items-center gap-1">
+                            {platforms.map((plat) => (
+                              <Badge key={plat} tone={platformTone(plat)}>
+                                {plat}
+                              </Badge>
+                            ))}
+                            {content.format && <span className="text-[11px] font-medium text-slate-500">· {content.format}</span>}
                           </div>
 
-                          {content.publish_date && content.publish_date !== "0001-01-01T00:00:00Z" && (
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-600">
-                              <Calendar size={12} className="text-slate-400" />
-                              {formatDate(content.publish_date, { day: "numeric", month: "short" })}
-                            </span>
+                          <h4 className="text-sm font-semibold leading-snug text-slate-900 hover:text-primary">{content.title}</h4>
+
+                          {notesAlert && content.notes && (
+                            <p className="mt-2 line-clamp-2 flex gap-1 rounded-lg bg-red-50/70 px-2 py-1.5 text-xs text-red-700">
+                              <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                              <span className="min-w-0">{content.notes.replace(/^(❌ ALASAN DITOLAK: |✏️ CATATAN REVISI: )/, "")}</span>
+                            </p>
                           )}
-                        </div>
 
-                        <div className="mt-3 border-t border-slate-100 pt-3">
-                          {isWaitingApproval ? (
-                            <div className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-200/60">
-                              <Hourglass size={12} /> Menunggu Founder
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-2">
-                              <select
-                                value={content.status}
-                                onChange={(e) => onStatusChange(content.id, e.target.value)}
-                                aria-label="Pindahkan status konten"
-                                className={cn(
-                                  "h-8 min-w-0 flex-1 rounded-lg border border-slate-200 bg-surface pl-2.5 pr-7 text-xs font-medium text-slate-700 outline-none transition hover:border-slate-300 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 disabled:bg-slate-50",
-                                  !isAdmin ? "cursor-not-allowed opacity-70" : "cursor-pointer",
-                                )}
-                                disabled={!isAdmin}
-                              >
-                                {COLUMNS.map((c) => (
-                                  <option key={c.id} value={c.id} disabled={c.id === "Ide" && content.status !== "Ide"}>
-                                    Pindah ke: {c.title}
-                                  </option>
-                                ))}
-                              </select>
-
-                              {isFounder && content.status === "Ide" && (
-                                <div className="flex shrink-0 gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setRejectReason("");
-                                      setRejectModalId(content.id);
-                                    }}
-                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-surface text-red-600 transition hover:bg-red-50"
-                                    title="Tolak ide ini"
-                                    aria-label="Tolak ide ini"
-                                  >
-                                    <X size={15} />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onStatusChange(content.id, "Drafting")}
-                                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white transition hover:bg-emerald-500"
-                                    title="Setujui ide ini"
-                                    aria-label="Setujui ide ini"
-                                  >
-                                    <Check size={15} />
-                                  </button>
-                                </div>
+                          <div className="mt-3 flex items-center gap-2">
+                            {pics.length > 0 ? <AvatarStack names={pics.map((p) => p.name)} max={3} /> : <span className="text-xs text-slate-400">Belum ada PIC</span>}
+                            <span className="ml-auto flex items-center gap-1.5 text-slate-400">
+                              {content.priority && <span className={cn("h-2 w-2 rounded-full", PRIORITY_DOT[content.priority] ?? "bg-slate-300")} title={`Prioritas ${content.priority}`} />}
+                              {content.asset_url && <Link2 size={13} aria-label="Ada link aset" />}
+                              {content.caption && <Captions size={13} aria-label="Caption sudah ditulis" />}
+                              {dateKey(content.publish_date) && (
+                                <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums", overdue ? "bg-red-50 text-red-600" : "bg-slate-100 text-slate-600")}>
+                                  <Calendar size={11} />
+                                  {formatDate(content.publish_date, { day: "numeric", month: "short" })}
+                                </span>
                               )}
-                            </div>
-                          )}
-                        </div>
+                            </span>
+                          </div>
+                        </button>
+
+                        <ContentStatusActions content={content} viewer={viewer} onStatusChange={onStatusChange} hideStatusBadge className="mt-3 border-t border-slate-100 pt-2.5" />
                       </article>
                     );
                   })
@@ -199,49 +140,6 @@ export default function ContentKanban({ contents, onEdit, onDelete, onStatusChan
           );
         })}
       </div>
-
-      <Modal
-        isOpen={rejectModalId !== null}
-        onClose={() => setRejectModalId(null)}
-        icon={XCircle}
-        title="Tolak ide konten"
-        description="Berikan alasan mengapa ide konten ini ditolak agar tim dapat mengerti dan memperbaikinya."
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setRejectModalId(null)}>
-              Batal
-            </Button>
-            <Button variant="danger" onClick={submitReject} disabled={rejectReason.trim() === ""}>
-              Tolak ide ini
-            </Button>
-          </>
-        }
-      >
-        <Field label="Alasan penolakan" htmlFor="content-kanban-reject-reason" required>
-          <textarea
-            id="content-kanban-reject-reason"
-            autoFocus
-            rows={4}
-            className={cn(textareaClass(), "resize-none")}
-            placeholder="Contoh: Kurang relevan..."
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-          />
-        </Field>
-      </Modal>
-
-      <ConfirmModal
-        isOpen={deleteModalId !== null}
-        title="Hapus Rencana Konten?"
-        message="Apakah kamu yakin ingin menghapus rencana konten ini secara permanen?"
-        onClose={() => setDeleteModalId(null)}
-        onConfirm={() => {
-          if (deleteModalId !== null) {
-            onDelete(deleteModalId);
-            setDeleteModalId(null);
-          }
-        }}
-      />
     </>
   );
 }

@@ -13,15 +13,19 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 // --- FUNGSI BANTUAN UNTUK MEMBUAT 2 TOKEN ---
-func generateTokens(user models.TeamMember) (string, string, error) {
+// sid adalah id sesi (satu per login, diwariskan saat refresh) agar logout bisa mencabut
+// sesi perangkat ini saja.
+func generateTokens(user models.TeamMember, sid string) (string, string, error) {
 	//  Access Token (Umur Pendek: 15 Menit)
 	accessToken := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"id":   user.ID,
 		"role": user.Role,
 		"ver":  user.TokenVersion, // dicek RequireAuth: token hangus begitu password/role berubah
+		"sid":  sid,
 		"exp":  time.Now().Add(time.Minute * 15).Unix(),
 	})
 	accessTokenString, err := accessToken.SignedString([]byte(os.Getenv("JWT_SECRET")))
@@ -33,7 +37,8 @@ func generateTokens(user models.TeamMember) (string, string, error) {
 	refreshToken := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"id":  user.ID,
 		"ver": user.TokenVersion, // refresh token hangus saat password/role berubah
-		"exp": time.Now().Add(time.Hour * 24 * 7).Unix(),
+		"sid": sid,
+		"exp": time.Now().Add(middleware.SessionTTL).Unix(),
 	})
 	// Menggunakan Secret khusus untuk Refresh Token
 	refreshTokenString, err := refreshToken.SignedString([]byte(os.Getenv("JWT_REFRESH_SECRET")))
@@ -112,7 +117,7 @@ func Login(c *gin.Context) {
 	}
 
 	// Gunakan fungsi bantuan baru untuk mencetak 2 token
-	accessToken, refreshToken, err := generateTokens(user)
+	accessToken, refreshToken, err := generateTokens(user, middleware.NewSessionID())
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat token"})
 		return
@@ -181,8 +186,18 @@ func RefreshToken(c *gin.Context) {
 		return
 	}
 
+	// Sesi yang sudah logout tidak boleh dihidupkan lagi lewat refresh token lamanya.
+	sid, _ := claims["sid"].(string)
+	if middleware.IsSessionRevoked(sid) {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi sudah berakhir, silakan login kembali"})
+		return
+	}
+	if sid == "" {
+		sid = middleware.NewSessionID() // token lama sebelum ada sid: mulai sesi baru
+	}
+
 	// Cetak token baru dengan Role yang mungkin sudah diperbarui
-	newAccessToken, newRefreshToken, err := generateTokens(user)
+	newAccessToken, newRefreshToken, err := generateTokens(user, sid)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat ulang token"})
 		return
@@ -245,7 +260,7 @@ func UpdatePassword(c *gin.Context) {
 	}
 
 	// Sesi perangkat ini tetap aktif dengan token baru.
-	accessToken, refreshToken, err := generateTokens(user)
+	accessToken, refreshToken, err := generateTokens(user, middleware.NewSessionID())
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{"message": "Password berhasil diperbarui. Silakan login kembali."})
 		return
@@ -256,4 +271,84 @@ func UpdatePassword(c *gin.Context) {
 		"token":         accessToken,
 		"refresh_token": refreshToken,
 	})
+}
+
+// sessionFromRefreshToken membaca id pengguna & sid dari refresh token. Tanda tangan tetap
+// diperiksa, tetapi token yang sudah kedaluwarsa tetap diterima: logout harus selalu bisa.
+func sessionFromRefreshToken(raw string) (uint, string, bool) {
+	if raw == "" {
+		return 0, "", false
+	}
+	token, err := jwt.Parse(raw, func(token *jwt.Token) (interface{}, error) {
+		return []byte(os.Getenv("JWT_REFRESH_SECRET")), nil
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithoutClaimsValidation())
+	if err != nil || !token.Valid {
+		return 0, "", false
+	}
+	claims, _ := token.Claims.(jwt.MapClaims)
+	id, ok := claims["id"].(float64)
+	if !ok || id <= 0 {
+		return 0, "", false
+	}
+	sid, _ := claims["sid"].(string)
+	return uint(id), sid, true
+}
+
+// endAllSessions menaikkan versi token: semua sesi akun ini (di semua perangkat) berakhir.
+func endAllSessions(userID uint) error {
+	return config.DB.Model(&models.TeamMember{ID: userID}).
+		Update("token_version", gorm.Expr("token_version + 1")).Error
+}
+
+// @Summary Logout
+// @Description Mengakhiri sesi perangkat ini. Access & refresh token sesi ini langsung tidak berlaku; perangkat lain tetap login.
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param body body map[string]string true "Format: {\"refresh_token\": \"string\"}"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/auth/logout [post]
+func Logout(c *gin.Context) {
+	var input struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	_ = c.ShouldBindJSON(&input)
+
+	userID, sid, ok := sessionFromRefreshToken(input.RefreshToken)
+	if !ok {
+		// Token tidak dikenali: tidak ada sesi yang bisa diakhiri, anggap sudah keluar.
+		c.JSON(http.StatusOK, gin.H{"message": "Berhasil keluar"})
+		return
+	}
+
+	if err := middleware.RevokeSession(sid); err != nil {
+		// Token lama tanpa sid, atau Redis tidak tersedia: akhiri semua sesi akun ini agar
+		// token yang mungkin sudah bocor tetap mati.
+		if err := endAllSessions(userID); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengakhiri sesi"})
+			return
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Berhasil keluar"})
+}
+
+// @Summary Logout dari semua perangkat
+// @Description Mengakhiri semua sesi akun yang sedang login, termasuk perangkat ini.
+// @Tags Auth
+// @Produce json
+// @Success 200 {object} map[string]interface{}
+// @Security BearerAuth
+// @Router /api/auth/logout-all [post]
+func LogoutAll(c *gin.Context) {
+	userID := middleware.CurrentUserID(c)
+	if userID == 0 {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Anda belum login"})
+		return
+	}
+	if err := endAllSessions(userID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengakhiri sesi"})
+		return
+	}
+	utils.LogActivity(userID, "Keluar dari semua perangkat", "")
+	c.JSON(http.StatusOK, gin.H{"message": "Semua sesi telah diakhiri"})
 }

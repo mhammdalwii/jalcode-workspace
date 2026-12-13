@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"errors"
 	"jalcode-api/config"
 	"jalcode-api/dto"
 	"jalcode-api/middleware"
@@ -12,6 +13,128 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+// Alur status konten:
+//
+//	Ide ──(Founder setuju)──▶ Drafting ⇄ Review ──▶ Terjadwal ──▶ Publish
+//	 │                                   (PIC: Drafting→Review "ajukan review", Review→Drafting "tarik kembali")
+//	 └─(Founder tolak)──▶ Ditolak ──(pemilik/Admin "ajukan ulang")──▶ Ide
+//
+// Admin bebas memindahkan konten yang sudah disetujui, kecuali kembali ke Ide.
+const (
+	contentIdea      = "Ide"
+	contentDrafting  = "Drafting"
+	contentReview    = "Review"
+	contentScheduled = "Terjadwal"
+	contentPublished = "Publish"
+	contentRejected  = "Ditolak"
+)
+
+var contentStatuses = map[string]bool{
+	contentIdea: true, contentDrafting: true, contentReview: true,
+	contentScheduled: true, contentPublished: true, contentRejected: true,
+}
+
+// checkContentTransition mengembalikan kode HTTP & pesan jika perpindahan status tidak diizinkan
+// (0 jika boleh). Satu aturan untuk edit form dan pindah status cepat.
+func checkContentTransition(c *gin.Context, content models.ContentPlan, to string) (int, string) {
+	from := content.Status
+	if from == to {
+		return 0, ""
+	}
+	if !contentStatuses[to] {
+		return http.StatusBadRequest, "Status konten tidak dikenal"
+	}
+	isFounder := middleware.CurrentRole(c) == middleware.RoleFounder
+	isOwner := isContentOwner(content, middleware.CurrentUserID(c))
+
+	switch {
+	case from == contentIdea:
+		if !isFounder {
+			return http.StatusForbidden, "Hanya Founder yang dapat menyetujui atau menolak ide konten"
+		}
+	case from == contentRejected && to != contentIdea:
+		// Ide yang ditolak hanya bisa hidup lagi lewat pengajuan ulang, kecuali Founder sendiri.
+		if !isFounder {
+			return http.StatusForbidden, "Ide yang ditolak harus diajukan ulang dan disetujui Founder"
+		}
+	case to == contentIdea:
+		if from != contentRejected {
+			return http.StatusBadRequest, "Konten yang sudah disetujui tidak bisa kembali menjadi ide"
+		}
+		if !isAdmin(c) && !isOwner {
+			return http.StatusForbidden, "Hanya pemilik konten atau Admin yang dapat mengajukan ulang ide ini"
+		}
+	case isAdmin(c):
+		// Admin & Founder bebas memindahkan konten yang sudah disetujui.
+	case isOwner && ((from == contentDrafting && to == contentReview) || (from == contentReview && to == contentDrafting)):
+		// PIC/pembuat mengajukan review atau menarik kembali drafnya.
+	default:
+		return http.StatusForbidden, "Anda hanya dapat mengajukan review untuk konten milik Anda"
+	}
+	return 0, ""
+}
+
+// parseContentDate menerima "" (tanpa tanggal) atau "YYYY-MM-DD".
+func parseContentDate(s string) (*time.Time, error) {
+	if s == "" {
+		return nil, nil
+	}
+	t, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return nil, errors.New("format tanggal harus YYYY-MM-DD")
+	}
+	return &t, nil
+}
+
+func parseContentDates(req dto.ContentRequest) (start, publish *time.Time, err error) {
+	if start, err = parseContentDate(req.StartDate); err != nil {
+		return
+	}
+	if publish, err = parseContentDate(req.PublishDate); err != nil {
+		return
+	}
+	if start != nil && publish != nil && start.After(*publish) {
+		err = errors.New("tanggal mulai tidak boleh setelah tanggal publish")
+	}
+	return
+}
+
+func findPICs(ids []uint) []models.TeamMember {
+	pics := []models.TeamMember{}
+	if len(ids) > 0 {
+		config.DB.Where("id IN ?", ids).Find(&pics)
+	}
+	return pics
+}
+
+func toContentResponse(item models.ContentPlan) dto.ContentResponse {
+	pics := []dto.TeamMemberResponse{}
+	for _, pic := range item.PICs {
+		pics = append(pics, dto.TeamMemberResponse{ID: pic.ID, Name: pic.Name, Role: pic.Role, Email: pic.Email})
+	}
+	platforms := []string{}
+	if item.Platform != "" {
+		platforms = strings.Split(item.Platform, ", ")
+	}
+	return dto.ContentResponse{
+		ID:          item.ID,
+		Title:       item.Title,
+		Platform:    platforms,
+		Status:      item.Status,
+		Pillar:      item.Pillar,
+		Format:      item.Format,
+		Priority:    item.Priority,
+		AssetURL:    item.AssetURL,
+		Caption:     item.Caption,
+		StartDate:   item.StartDate,
+		PublishDate: item.PublishDate,
+		CreatedByID: item.CreatedByID,
+		PICs:        pics,
+		Notes:       item.Notes,
+		CreatedAt:   item.CreatedAt,
+	}
+}
 
 // @Summary Ambil semua rencana konten
 // @Description Mengambil daftar ide dan jadwal konten internal Jalcode
@@ -27,44 +150,15 @@ func GetContents(c *gin.Context) {
 		return
 	}
 
-	var contentResponses []dto.ContentResponse
-	for _, contentItem := range contents {
-		picsResponse := []dto.TeamMemberResponse{}
-		if len(contentItem.PICs) > 0 {
-			for _, pic := range contentItem.PICs {
-				picsResponse = append(picsResponse, dto.TeamMemberResponse{
-					ID: pic.ID, Name: pic.Name, Role: pic.Role, Email: pic.Email,
-				})
-			}
-		}
-
-		var platforms []string
-		if contentItem.Platform != "" {
-			platforms = strings.Split(contentItem.Platform, ", ")
-		}
-
-		contentResponses = append(contentResponses, dto.ContentResponse{
-			ID:          contentItem.ID,
-			Title:       contentItem.Title,
-			Platform:    platforms,
-			Status:      contentItem.Status,
-			Pillar:      contentItem.Pillar,
-			Priority:    contentItem.Priority,
-			AssetURL:    contentItem.AssetURL,
-			StartDate:   contentItem.StartDate,
-			PublishDate: contentItem.PublishDate,
-			CreatedByID: contentItem.CreatedByID,
-			PICs:        picsResponse,
-			Notes:       contentItem.Notes,
-			CreatedAt:   contentItem.CreatedAt,
-		})
+	responses := make([]dto.ContentResponse, 0, len(contents))
+	for _, item := range contents {
+		responses = append(responses, toContentResponse(item))
 	}
-
-	c.JSON(http.StatusOK, gin.H{"data": contentResponses})
+	c.JSON(http.StatusOK, gin.H{"data": responses})
 }
 
 // @Summary Tambah rencana konten baru
-// @Description Menambahkan ide atau jadwal konten ke dalam kalender
+// @Description Menambahkan ide atau jadwal konten ke dalam kalender. Konten dari Member selalu masuk sebagai Ide.
 // @Tags Contents
 // @Accept json
 // @Produce json
@@ -78,65 +172,53 @@ func CreateContent(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-
-	var pubDate, startDate *time.Time
-	if req.PublishDate != "" {
-		parsed, err := time.Parse("2006-01-02", req.PublishDate)
-		if err == nil {
-			pubDate = &parsed
-		}
-	}
-	if req.StartDate != "" {
-		parsed, err := time.Parse("2006-01-02", req.StartDate)
-		if err == nil {
-			startDate = &parsed
-		}
-	}
-
-	var pics []models.TeamMember
-	if len(req.PicIDs) > 0 {
-		config.DB.Where("id IN ?", req.PicIDs).Find(&pics)
+	startDate, pubDate, err := parseContentDates(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 
 	// Konten dari Member selalu masuk sebagai ide yang menunggu persetujuan Founder
 	status := req.Status
-	if !isAdmin(c) {
-		status = "Ide"
+	if !isAdmin(c) || !contentStatuses[status] {
+		status = contentIdea
 	}
+	uid := middleware.CurrentUserID(c)
 	var createdBy *uint
-	if uid := middleware.CurrentUserID(c); uid != 0 {
+	if uid != 0 {
 		createdBy = &uid
 	}
 
 	content := models.ContentPlan{
 		CreatedByID: createdBy,
 		Title:       req.Title,
-		Platform:    strings.Join(req.Platform, ", "), // 🚀 GABUNG JADI STRING DB
+		Platform:    strings.Join(req.Platform, ", "),
 		Status:      status,
 		Pillar:      req.Pillar,
+		Format:      req.Format,
 		Priority:    req.Priority,
 		AssetURL:    req.AssetURL,
-		StartDate:   startDate, // 🚀 BARU
+		Caption:     req.Caption,
+		StartDate:   startDate,
 		PublishDate: pubDate,
-		PICs:        pics,
+		PICs:        findPICs(req.PicIDs),
 		Notes:       req.Notes,
 	}
 
-	config.DB.Create(&content)
+	if err := config.DB.Create(&content).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan konten"})
+		return
+	}
+	utils.LogActivity(uid, "Menambahkan rencana konten baru", req.Title)
 
-	if userIDObj, exists := c.Get("id"); exists {
-		var userID uint
-		switch v := userIDObj.(type) {
-		case float64:
-			userID = uint(v)
-		case uint:
-			userID = v
-		}
-		utils.LogActivity(userID, "Menambahkan rencana konten baru", req.Title)
+	notifyContentAssigned(content, uid, nil)
+	if content.Status == contentIdea {
+		notifyContent(founderIDs(uid), uid, models.NotifContentIdea,
+			memberName(uid)+" mengajukan ide konten", content.Title, content.ID)
 	}
 
 	config.DB.Preload("PICs").First(&content, content.ID)
-	c.JSON(http.StatusCreated, gin.H{"message": "Konten berhasil ditambahkan", "data": content})
+	c.JSON(http.StatusCreated, gin.H{"message": "Konten berhasil ditambahkan", "data": toContentResponse(content)})
 }
 
 // @Summary Update data konten
@@ -150,16 +232,14 @@ func CreateContent(c *gin.Context) {
 // @Security BearerAuth
 // @Router /api/contents/{id} [put]
 func UpdateContent(c *gin.Context) {
-	id := c.Param("id")
 	var content models.ContentPlan
-
-	if err := config.DB.First(&content, id).Error; err != nil {
+	if err := config.DB.Preload("PICs").First(&content, c.Param("id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Konten tidak ditemukan"})
 		return
 	}
 
-	oldStatus := content.Status
-	if !isAdmin(c) && !isContentOwner(content, middleware.CurrentUserID(c)) {
+	uid := middleware.CurrentUserID(c)
+	if !isAdmin(c) && !isContentOwner(content, uid) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Anda hanya dapat mengedit konten milik Anda sendiri"})
 		return
 	}
@@ -169,94 +249,68 @@ func UpdateContent(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-
-	var userID uint
-	if userIDObj, exists := c.Get("id"); exists {
-		switch v := userIDObj.(type) {
-		case float64:
-			userID = uint(v)
-		case uint:
-			userID = v
-		}
-
-		var currentUser models.TeamMember
-		config.DB.First(&currentUser, userID)
-
-		if oldStatus != req.Status {
-			if currentUser.Role != "Founder" && currentUser.Role != "Admin" {
-				c.JSON(http.StatusForbidden, gin.H{"error": "Akses Ditolak!"})
-				return
-			}
-			if oldStatus == "Ide" && currentUser.Role != "Founder" {
-				c.JSON(http.StatusForbidden, gin.H{"error": "Akses Ditolak!"})
-				return
-			}
-			if oldStatus != "Ide" && req.Status == "Ide" {
-				c.JSON(http.StatusBadRequest, gin.H{"error": "Operasi Ditolak!"})
-				return
-			}
-		}
+	if code, msg := checkContentTransition(c, content, req.Status); code != 0 {
+		c.JSON(code, gin.H{"error": msg})
+		return
+	}
+	startDate, pubDate, err := parseContentDates(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 
-	var pubDate, startDate *time.Time
-	if req.PublishDate != "" {
-		parsed, err := time.Parse("2006-01-02", req.PublishDate)
-		if err == nil {
-			pubDate = &parsed
-		}
+	oldStatus := content.Status
+	oldPICs := map[uint]bool{}
+	for _, p := range content.PICs {
+		oldPICs[p.ID] = true
 	}
-	if req.StartDate != "" {
-		parsed, err := time.Parse("2006-01-02", req.StartDate)
-		if err == nil {
-			startDate = &parsed
-		}
-	}
-
-	var pics []models.TeamMember
-	if len(req.PicIDs) > 0 {
-		config.DB.Where("id IN ?", req.PicIDs).Find(&pics)
-	}
+	pics := findPICs(req.PicIDs)
 
 	content.Title = req.Title
-	content.Platform = strings.Join(req.Platform, ", ") // 🚀 GABUNG JADI STRING DB
+	content.Platform = strings.Join(req.Platform, ", ")
 	content.Status = req.Status
 	content.Pillar = req.Pillar
+	content.Format = req.Format
 	content.Priority = req.Priority
 	content.AssetURL = req.AssetURL
-	content.StartDate = startDate // 🚀 BARU
+	content.Caption = req.Caption
+	content.StartDate = startDate
 	content.PublishDate = pubDate
 	content.Notes = req.Notes
+	content.PICs = nil // relasi diganti terpisah di bawah
 
-	config.DB.Save(&content)
-	config.DB.Model(&content).Association("PICs").Replace(pics)
-
-	if userID > 0 {
-		if oldStatus != content.Status {
-			utils.LogActivity(userID, "Menggeser status konten", content.Title+" menjadi "+content.Status)
-		} else {
-			utils.LogActivity(userID, "Memperbarui data konten", content.Title)
-		}
+	if err := config.DB.Save(&content).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan konten"})
+		return
 	}
+	config.DB.Model(&content).Association("PICs").Replace(pics)
+	content.PICs = pics
 
-	config.DB.Preload("PICs").First(&content, id)
-	c.JSON(http.StatusOK, gin.H{"message": "Konten berhasil diperbarui", "data": content})
+	if oldStatus != content.Status {
+		utils.LogActivity(uid, "Menggeser status konten", content.Title+" menjadi "+content.Status)
+		notifyContentStatus(content, oldStatus, uid, "")
+	} else {
+		utils.LogActivity(uid, "Memperbarui data konten", content.Title)
+	}
+	notifyContentAssigned(content, uid, oldPICs)
+
+	config.DB.Preload("PICs").First(&content, content.ID)
+	c.JSON(http.StatusOK, gin.H{"message": "Konten berhasil diperbarui", "data": toContentResponse(content)})
 }
 
 // @Summary Update status konten (Kanban)
-// @Description Memperbarui hanya status konten (Drag and drop / Dropdown)
+// @Description Memindahkan status konten: persetujuan ide (Founder), ajukan review (PIC), atau pindah tahap (Admin)
 // @Tags Contents
 // @Accept json
 // @Produce json
 // @Param id path string true "ID Konten"
-// @Param body body map[string]string true "Status baru"
+// @Param body body map[string]string true "Status baru, dan alasan bila ditolak/dikembalikan"
 // @Success 200 {object} map[string]interface{}
 // @Security BearerAuth
 // @Router /api/contents/{id}/status [patch]
 func UpdateContentStatus(c *gin.Context) {
-	id := c.Param("id")
 	var content models.ContentPlan
-
-	if err := config.DB.First(&content, id).Error; err != nil {
+	if err := config.DB.Preload("PICs").First(&content, c.Param("id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Konten tidak ditemukan"})
 		return
 	}
@@ -265,51 +319,41 @@ func UpdateContentStatus(c *gin.Context) {
 		Status string `json:"status" binding:"required"`
 		Reason string `json:"reason"`
 	}
-
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Status diperlukan"})
 		return
 	}
-
+	if code, msg := checkContentTransition(c, content, req.Status); code != 0 {
+		c.JSON(code, gin.H{"error": msg})
+		return
+	}
+	reason := strings.TrimSpace(req.Reason)
 	oldStatus := content.Status
-	var userID uint
-	if userIDObj, exists := c.Get("id"); exists {
-		switch v := userIDObj.(type) {
-		case float64:
-			userID = uint(v)
-		case uint:
-			userID = v
-		}
-
-		var currentUser models.TeamMember
-		config.DB.First(&currentUser, userID)
-
-		if currentUser.Role != "Founder" && currentUser.Role != "Admin" {
-			c.JSON(http.StatusForbidden, gin.H{"error": "Akses Ditolak!"})
-			return
-		}
-		if oldStatus == "Ide" && req.Status != "Ide" && currentUser.Role != "Founder" {
-			c.JSON(http.StatusForbidden, gin.H{"error": "Akses Ditolak!"})
-			return
-		}
-		if oldStatus != "Ide" && req.Status == "Ide" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Operasi Ditolak!"})
-			return
-		}
+	if oldStatus == req.Status {
+		c.JSON(http.StatusOK, gin.H{"message": "Status tidak berubah", "data": toContentResponse(content)})
+		return
 	}
 
-	if req.Status == "Ditolak" && req.Reason != "" {
-		content.Notes = "❌ ALASAN DITOLAK: " + req.Reason + "\n\n" + content.Notes
+	// Alasan penolakan/revisi disimpan di atas catatan agar langsung terbaca oleh pemilik konten.
+	if reason != "" {
+		label := "❌ ALASAN DITOLAK: "
+		if req.Status != contentRejected {
+			label = "✏️ CATATAN REVISI: "
+		}
+		content.Notes = strings.TrimSpace(label + reason + "\n\n" + content.Notes)
 	}
-
 	content.Status = req.Status
-	config.DB.Save(&content)
 
-	if userID > 0 && oldStatus != content.Status {
-		utils.LogActivity(userID, "Memindah kartu konten", content.Title+" ke "+content.Status)
+	if err := config.DB.Model(&content).Select("status", "notes").Updates(&content).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memindahkan status"})
+		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "Status konten berhasil dipindah", "data": content})
+	uid := middleware.CurrentUserID(c)
+	utils.LogActivity(uid, "Memindah kartu konten", content.Title+" ke "+content.Status)
+	notifyContentStatus(content, oldStatus, uid, reason)
+
+	c.JSON(http.StatusOK, gin.H{"message": "Status konten berhasil dipindah", "data": toContentResponse(content)})
 }
 
 // @Summary Hapus rencana konten
@@ -321,10 +365,8 @@ func UpdateContentStatus(c *gin.Context) {
 // @Security BearerAuth
 // @Router /api/contents/{id} [delete]
 func DeleteContent(c *gin.Context) {
-	id := c.Param("id")
 	var content models.ContentPlan
-
-	if err := config.DB.First(&content, id).Error; err != nil {
+	if err := config.DB.First(&content, c.Param("id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Konten tidak ditemukan"})
 		return
 	}
@@ -340,18 +382,12 @@ func DeleteContent(c *gin.Context) {
 		}
 	}
 
-	if userIDObj, exists := c.Get("id"); exists {
-		var userID uint
-		switch v := userIDObj.(type) {
-		case float64:
-			userID = uint(v)
-		case uint:
-			userID = v
-		}
-		utils.LogActivity(userID, "Menghapus rencana konten", content.Title)
-	}
-
 	config.DB.Model(&content).Association("PICs").Clear()
-	config.DB.Delete(&content)
+	if err := config.DB.Delete(&content).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus konten"})
+		return
+	}
+	config.DB.Where("content_id = ?", content.ID).Delete(&models.Notification{})
+	utils.LogActivity(middleware.CurrentUserID(c), "Menghapus rencana konten", content.Title)
 	c.JSON(http.StatusOK, gin.H{"message": "Konten berhasil dihapus"})
 }

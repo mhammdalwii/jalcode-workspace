@@ -83,7 +83,20 @@ export interface TaskComment {
   created_at: string;
 }
 
-export type NotificationType = "task_assigned" | "task_review" | "task_done" | "task_returned" | "task_comment" | "task_due_soon" | "task_overdue";
+export type NotificationType =
+  | "task_assigned"
+  | "task_review"
+  | "task_done"
+  | "task_returned"
+  | "task_comment"
+  | "task_due_soon"
+  | "task_overdue"
+  | "content_idea"
+  | "content_approved"
+  | "content_rejected"
+  | "content_review"
+  | "content_revision"
+  | "content_assigned";
 
 export interface AppNotification {
   id: number;
@@ -92,6 +105,7 @@ export interface AppNotification {
   body: string;
   task_id?: number | null;
   project_id?: number | null;
+  content_id?: number | null;
   actor?: { id: number; name: string } | null;
   read_at?: string | null;
   created_at: string;
@@ -131,8 +145,12 @@ export interface ContentPlan {
   id: number;
   title: string;
   platform: string[];
-  status: string; // "Ide", "Drafting", "Review", "Terjadwal", "Publish"
+  status: string; // "Ide", "Drafting", "Review", "Terjadwal", "Publish", "Ditolak"
   pillar?: string;
+  /** Bentuk konten: Carousel, Reels / Video, Artikel, dll. */
+  format?: string;
+  /** Caption / naskah final yang siap diunggah. */
+  caption?: string;
   priority?: string;
   asset_url?: string;
   start_date?: string;

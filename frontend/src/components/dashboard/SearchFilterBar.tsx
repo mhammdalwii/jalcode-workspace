@@ -17,7 +17,7 @@ const PLACEHOLDERS: Record<string, string> = {
   teams: "Cari nama anggota atau email…",
   clients: "Cari klien atau perusahaan…",
   mentees: "Cari mentee atau mentor…",
-  contents: "Cari judul konten atau PIC…",
+  contents: "Cari judul, platform, format, atau PIC…",
   invoices: "Cari no. tagihan, proyek, atau klien…",
   pricelist: "Cari layanan atau kategori…",
   meetings: "Cari judul atau isi rapat…",
@@ -26,6 +26,8 @@ const PLACEHOLDERS: Record<string, string> = {
 const STATUS_FILTERS: Record<string, string[]> = {
   projects: ["Antrean", "Proses", "Revisi", "Selesai"],
   mentees: ["Aktif", "Lulus", "Drop Out"],
+  // Filter khusus kalender konten (dihitung di halaman dashboard)
+  contents: ["Perlu tindakan", "Konten saya", "Lewat jadwal"],
 };
 
 const ROLE_FILTERS = ["Web Developer", "Mobile Developer", "UI/UX Designer", "Project Manager", "Admin"];

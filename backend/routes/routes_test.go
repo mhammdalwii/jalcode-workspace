@@ -32,6 +32,8 @@ func TestAllRoutesRegisterWithoutConflict(t *testing.T) {
 		"GET /api/notifications/":                   false,
 		"POST /api/notifications/read-all":          false,
 		"PATCH /api/notifications/:id/read":         false,
+		"POST /api/auth/logout":                     false,
+		"POST /api/auth/logout-all":                 false,
 	}
 	for _, rt := range r.Routes() {
 		key := rt.Method + " " + rt.Path
