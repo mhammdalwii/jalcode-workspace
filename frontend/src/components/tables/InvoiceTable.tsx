@@ -12,6 +12,8 @@ interface InvoiceTableProps {
   onEdit: (invoice: Invoice) => void;
   onDelete: (id: number) => void;
   isAdmin: boolean;
+  /** Hapus tagihan: khusus Founder. */
+  canDelete?: boolean;
   onCalculateFee?: (invoice: Invoice) => void;
   /** Semua tagihan hasil filter (untuk ekspor CSV & jumlah total) saat `invoices` hanya satu halaman. */
   exportInvoices?: Invoice[];
@@ -29,7 +31,7 @@ const STATUS_LABELS: Record<string, string> = {
 /** Samakan kapitalisasi status (mis. "paid" → "Paid") hanya untuk tampilan. */
 const normalizeStatus = (status: string) => Object.keys(STATUS_LABELS).find((k) => k.toLowerCase() === (status || "").toLowerCase()) ?? status;
 
-export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, agencyProfile, onCalculateFee, exportInvoices }: InvoiceTableProps) {
+export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canDelete = false, agencyProfile, onCalculateFee, exportInvoices }: InvoiceTableProps) {
   const allInvoices = exportInvoices ?? invoices;
   const printRef = useRef<HTMLDivElement>(null);
   const [printingId, setPrintingId] = useState<number | null>(null);
@@ -143,7 +145,7 @@ export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, agen
                       <div className={table.actions}>
                         {onCalculateFee && <IconButton icon={Calculator} label="Hitung profit sharing" tone="success" onClick={() => onCalculateFee(inv)} />}
                         <IconButton icon={Pencil} label="Edit tagihan" tone="primary" onClick={() => onEdit(inv)} />
-                        <IconButton icon={Trash2} label="Hapus tagihan" tone="danger" onClick={() => setDeleteModalId(inv.id)} />
+                        {canDelete && <IconButton icon={Trash2} label="Hapus tagihan" tone="danger" onClick={() => setDeleteModalId(inv.id)} />}
                         {/* 🚀 TOMBOL CETAK / PREVIEW */}
                         <Button variant="secondary" size="sm" icon={Printer} loading={isPrinting} onClick={() => handlePreviewPDF(inv)} className="ml-1.5">
                           {isPrinting ? "Memuat..." : "Cetak"}

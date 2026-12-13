@@ -282,7 +282,7 @@ export default function DashboardPage() {
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
   const [editingTeam, setEditingTeam] = useState<TeamMember | null>(null);
   const [isSubmittingTeam, setIsSubmittingTeam] = useState(false);
-  const [teamFormData, setTeamFormData] = useState({ name: "", role: "Web Developer", email: "", password: "" });
+  const [teamFormData, setTeamFormData] = useState({ name: "", role: "Web Engineer Frontend", email: "", password: "" });
 
   const [isMeetingModalOpen, setIsMeetingModalOpen] = useState(false);
   const [editingMeeting, setEditingMeeting] = useState<MeetingNote | null>(null);
@@ -561,7 +561,7 @@ export default function DashboardPage() {
               keywords: "user akun baru",
               run: () => {
                 setEditingTeam(null);
-                setTeamFormData({ name: "", role: "Web Developer", email: "", password: "" });
+                setTeamFormData({ name: "", role: "Web Engineer Frontend", email: "", password: "" });
                 setIsTeamModalOpen(true);
               },
             },
@@ -650,6 +650,7 @@ export default function DashboardPage() {
                 <ProjectTable
                   projects={projectPage.pageItems}
                   isAdmin={isAdmin}
+                  canDelete={isFounder}
                   onEdit={(p) => {
                     setEditingProject(p);
                     setIsProjectModalOpen(true);
@@ -663,6 +664,7 @@ export default function DashboardPage() {
                   <ProjectKanban
                     projects={filteredProjects}
                     isAdmin={isAdmin}
+                    canDelete={isFounder}
                     canChangeStatus={(p) => isAdmin || !!p.team_members?.some((m) => m.id === currentUserId)}
                     onEdit={(p) => {
                       setEditingProject(p);
@@ -735,6 +737,7 @@ export default function DashboardPage() {
             <ClientTable
               clients={clientPage.pageItems}
               isAdmin={isAdmin}
+              canDelete={isFounder}
               onEdit={(c) => {
                 setEditingClient(c);
                 setIsClientModalOpen(true);
@@ -760,7 +763,7 @@ export default function DashboardPage() {
               isAdmin={isAdmin}
               onAdd={() => {
                 setEditingTeam(null);
-                setTeamFormData({ name: "", role: "Web Developer", email: "", password: "" });
+                setTeamFormData({ name: "", role: "Web Engineer Frontend", email: "", password: "" });
                 setIsTeamModalOpen(true);
               }}
             />
@@ -768,6 +771,8 @@ export default function DashboardPage() {
             <TeamTable
               teams={teamPage.pageItems}
               isAdmin={isAdmin}
+              isFounder={isFounder}
+              currentUserId={currentUserId}
               onEdit={(t) => {
                 setEditingTeam(t);
                 setTeamFormData({ name: t.name, role: t.role, email: t.email, password: "" });
@@ -872,6 +877,7 @@ export default function DashboardPage() {
               invoices={invoicePage.pageItems}
               exportInvoices={filteredInvoices}
               isAdmin={isAdmin}
+              canDelete={isFounder}
               agencyProfile={agencyProfile}
               onEdit={(inv) => {
                 setEditingInvoice(inv);
@@ -1011,7 +1017,7 @@ export default function DashboardPage() {
       case "settings":
         return (
           <div className="animate-in">
-            <SettingsView onSuccess={mutateDashboard} />
+            <SettingsView onSuccess={mutateDashboard} canEditAgency={isFounder} />
           </div>
         );
 
@@ -1220,13 +1226,15 @@ export default function DashboardPage() {
           formData={teamFormData}
           setFormData={setTeamFormData}
           isEditMode={!!editingTeam}
+          canAssignPrivileged={isFounder}
+          lockRole={!isFounder && !!editingTeam && editingTeam.id === currentUserId}
         />
       )}
       {isActivityPanelOpen && <ActivityPanel isOpen onClose={() => setIsActivityPanelOpen(false)} activities={activities} />}
       {isCredentialPanelOpen && <CredentialPanel isOpen onClose={() => setIsCredentialPanelOpen(false)} client={selectedClientForVault} />}
       {isContentModalOpen && <ContentModal isOpen onClose={() => setIsContentModalOpen(false)} onSuccess={mutateDashboard} editData={editingContent} teams={teams} />}
       {isInvoiceModalOpen && <InvoiceModal isOpen onClose={() => setIsInvoiceModalOpen(false)} onSuccess={mutateDashboard} editData={editingInvoice} projects={projects} />}
-      {isFeeModalOpen && <FeeCalculatorModal isOpen onClose={() => setIsFeeModalOpen(false)} invoice={selectedInvoiceForFee} project={projects.find((p) => p.id === selectedInvoiceForFee?.project_id)} />}
+      {isFeeModalOpen && <FeeCalculatorModal isOpen readOnly={!isFounder} onClose={() => setIsFeeModalOpen(false)} invoice={selectedInvoiceForFee} project={projects.find((p) => p.id === selectedInvoiceForFee?.project_id)} />}
       {isPricelistModalOpen && <PricelistModal isOpen onClose={() => setIsPricelistModalOpen(false)} onSuccess={mutateDashboard} editData={editingPricelist} categories={categories} />}
       {isMeetingModalOpen && <MeetingModal isOpen onClose={() => setIsMeetingModalOpen(false)} project={null} teams={teams} onRefresh={fetchMeetings} editData={editingMeeting} />}
     </div>

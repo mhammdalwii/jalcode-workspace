@@ -26,8 +26,8 @@ Versi saat ini: **v2** (tag `v2.0.0`).
 
 | Role        | Akses                                                                                                   |
 | ----------- | ------------------------------------------------------------------------------------------------------- |
-| **Founder** | Semua akses, termasuk mendaftarkan akun baru dan mengubah role ke Founder.                             |
-| **Admin**   | Kelola semua data, termasuk keuangan dan riwayat aktivitas. Tidak bisa menyentuh akun Founder.          |
+| **Founder** | Semua akses. Khusus Founder: hapus proyek/klien/invoice/anggota, simpan bagi hasil (profit sharing), ubah profil agensi, kelola akun Admin & Founder serta memberi role Admin/Founder, menyetujui ide konten. |
+| **Admin**   | Operasional penuh: kelola proyek, tugas, konten, klien, kredensial, rapat, mentee, pricelist, invoice, riwayat aktivitas, dan akun anggota biasa. Bagi hasil & profil agensi hanya bisa dilihat. Boleh mengedit akunnya sendiri, tapi tidak mengubah role-nya. |
 | **Member**  | Lihat semua proyek dan pricelist. Ubah status, tugas, lampiran, dan requirement hanya di proyek tempat ia ditugaskan. Konten: buat ide dan edit miliknya sendiri. Rapat: centang action item miliknya. Mentee: hanya bimbingannya. Tidak ada akses keuangan. |
 
 Aturan dicek di **backend** (`backend/middleware/role_middleware.go`, `backend/controllers/access.go`). Frontend hanya menyembunyikan tombol.

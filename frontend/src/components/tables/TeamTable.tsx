@@ -5,15 +5,19 @@ import toast from "react-hot-toast";
 import { useState } from "react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { fetchWithAuth } from "@/utils/fetchApi";
+import { isPrivilegedRole } from "@/utils/auth";
 
 interface TeamTableProps {
   teams: TeamMember[];
   onEdit: (team: TeamMember) => void;
   onDelete: (id: number) => void;
   isAdmin: boolean;
+  /** Founder mengelola semua akun & satu-satunya yang boleh menghapus anggota. */
+  isFounder?: boolean;
+  currentUserId?: number | null;
 }
 
-export default function TeamTable({ teams, onEdit, onDelete, isAdmin }: TeamTableProps) {
+export default function TeamTable({ teams, onEdit, onDelete, isAdmin, isFounder = false, currentUserId = null }: TeamTableProps) {
   // 🚀 STATE UNTUK MODAL HAPUS
   const [deleteModalId, setDeleteModalId] = useState<number | null>(null);
 
@@ -95,9 +99,19 @@ export default function TeamTable({ teams, onEdit, onDelete, isAdmin }: TeamTabl
                 {isAdmin && (
                   <td className={cn(table.td, table.actionsCell)}>
                     <div className={table.actions}>
-                      <IconButton icon={KeyRound} label="Reset password" tone="warning" onClick={() => setResetModalData({ id: t.id, name: t.name })} />
-                      <IconButton icon={Pencil} label="Edit anggota" tone="primary" onClick={() => onEdit(t)} />
-                      <IconButton icon={Trash2} label="Hapus anggota" tone="danger" onClick={() => setDeleteModalId(t.id)} />
+                      {(() => {
+                        // Admin hanya mengelola anggota biasa (+ mengedit akunnya sendiri)
+                        const isSelf = t.id === currentUserId;
+                        const canManage = isFounder || !isPrivilegedRole(t.role);
+                        if (!canManage && !isSelf) return <span className="text-xs text-slate-300">Khusus Founder</span>;
+                        return (
+                          <>
+                            {canManage && !isSelf && <IconButton icon={KeyRound} label="Reset password" tone="warning" onClick={() => setResetModalData({ id: t.id, name: t.name })} />}
+                            <IconButton icon={Pencil} label={isSelf ? "Edit akun saya" : "Edit anggota"} tone="primary" onClick={() => onEdit(t)} />
+                            {isFounder && !isSelf && <IconButton icon={Trash2} label="Hapus anggota" tone="danger" onClick={() => setDeleteModalId(t.id)} />}
+                          </>
+                        );
+                      })()}
                     </div>
                   </td>
                 )}

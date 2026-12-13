@@ -13,6 +13,6 @@ func AgencyRoutes(r *gin.Engine) {
 	agencyGroup.Use(middleware.RequireAuth)
 	{
 		agencyGroup.GET("/", controllers.GetAgencyProfile)
-		agencyGroup.PUT("/", middleware.RequireAdmin, controllers.UpdateAgencyProfile)
+		agencyGroup.PUT("/", middleware.RequireFounder, controllers.UpdateAgencyProfile)
 	}
 }

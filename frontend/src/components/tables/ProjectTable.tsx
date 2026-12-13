@@ -9,9 +9,11 @@ interface ProjectTableProps {
   onEdit: (project: Project) => void;
   onDelete: (id: number) => void;
   isAdmin?: boolean;
+  /** Hapus proyek: khusus Founder. */
+  canDelete?: boolean;
 }
 
-export default function ProjectTable({ projects, onEdit, onDelete, isAdmin }: ProjectTableProps) {
+export default function ProjectTable({ projects, onEdit, onDelete, isAdmin, canDelete = false }: ProjectTableProps) {
   const [deleteModalId, setDeleteModalId] = useState<number | null>(null);
 
   // Jika hasil filter kosong
@@ -64,7 +66,7 @@ export default function ProjectTable({ projects, onEdit, onDelete, isAdmin }: Pr
                     <td className={cn(table.td, table.actionsCell)}>
                       <div className={table.actions}>
                         <IconButton icon={Pencil} label="Edit proyek" tone="primary" onClick={() => onEdit(p)} />
-                        <IconButton icon={Trash2} label="Hapus proyek" tone="danger" onClick={() => setDeleteModalId(p.id)} />
+                        {canDelete && <IconButton icon={Trash2} label="Hapus proyek" tone="danger" onClick={() => setDeleteModalId(p.id)} />}
                       </div>
                     </td>
                   )}

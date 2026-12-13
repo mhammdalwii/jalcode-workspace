@@ -11,6 +11,8 @@ interface ProjectKanbanProps {
   onStatusChange: (projectId: number, newStatus: string) => void;
   onOpenDetail: (project: Project) => void;
   isAdmin?: boolean;
+  /** Hapus proyek: khusus Founder. */
+  canDelete?: boolean;
   /** Boleh memindahkan status proyek ini? (Admin: semua; Member: proyek yang ia tangani) */
   canChangeStatus?: (project: Project) => boolean;
 }
@@ -22,7 +24,7 @@ const COLUMNS = [
   { id: "Selesai", label: "Selesai", dot: "bg-emerald-500" },
 ];
 
-export default function ProjectKanban({ projects, onEdit, onDelete, onStatusChange, onOpenDetail, isAdmin, canChangeStatus = () => !!isAdmin }: ProjectKanbanProps) {
+export default function ProjectKanban({ projects, onEdit, onDelete, onStatusChange, onOpenDetail, isAdmin, canDelete = false, canChangeStatus = () => !!isAdmin }: ProjectKanbanProps) {
   const [deleteModalId, setDeleteModalId] = useState<number | null>(null);
   const [dragOverCol, setDragOverCol] = useState<string | null>(null);
 
@@ -120,17 +122,19 @@ export default function ProjectKanban({ projects, onEdit, onDelete, onStatusChan
                                 onEdit(p);
                               }}
                             />
-                            <IconButton
-                              icon={Trash2}
-                              label="Hapus proyek"
-                              tone="danger"
-                              size={14}
-                              className="h-7 w-7"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeleteModalId(p.id);
-                              }}
-                            />
+                            {canDelete && (
+                              <IconButton
+                                icon={Trash2}
+                                label="Hapus proyek"
+                                tone="danger"
+                                size={14}
+                                className="h-7 w-7"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDeleteModalId(p.id);
+                                }}
+                              />
+                            )}
                           </div>
                         )}
                       </div>

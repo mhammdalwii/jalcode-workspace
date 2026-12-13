@@ -36,16 +36,19 @@ Admin = Founder atau Admin. "Login" = semua user yang sudah login, dengan aturan
 | Dashboard| `GET /api/dashboard-utama`                                                                        | Login (isi menyesuaikan role)            |
 | Proyek   | `GET /api/projects/`, `GET /api/projects/:id`                                                     | Login                                    |
 |          | `PUT /api/projects/:id`, `POST /api/projects/:id/attachments`, `GET/POST /api/projects/:id/requirement`, `DELETE /api/attachments/:id` | Admin atau anggota proyek |
-|          | `POST /api/projects/`, `DELETE /api/projects/:id`                                                 | Admin                                    |
+|          | `POST /api/projects/`                                                                             | Admin                                    |
+|          | `DELETE /api/projects/:id`                                                                        | Founder                                  |
 | Tugas    | `GET /api/tasks/`, `POST /api/tasks/`, `PUT /api/tasks/:id`, `PATCH /api/tasks/:id/status`, `DELETE /api/tasks/:id` | Login; ubah/hapus oleh Admin atau pembuat; "Selesai" dikonfirmasi Admin atau pembuat |
 |          | `GET /api/tasks/:id/comments`                                                                     | Login                                    |
 |          | `POST /api/tasks/:id/comments`                                                                    | Admin, pemberi tugas, penanggung jawab, tim proyek |
 |          | `DELETE /api/tasks/:id/comments/:commentId`                                                       | Penulis komentar atau Admin              |
 | Notifikasi | `GET /api/notifications/`, `PATCH /api/notifications/:id/read`, `POST /api/notifications/read-all` | Login (hanya milik sendiri)            |
 | Tim      | `GET /api/teams/`                                                                                 | Login                                    |
-|          | `POST`, `PUT /:id`, `DELETE /:id`, `PUT /:id/reset-password`                                       | Admin                                    |
+|          | `POST`, `PUT /:id`, `PUT /:id/reset-password`                                                      | Admin untuk anggota biasa; akun & role Admin/Founder hanya Founder |
+|          | `DELETE /api/teams/:id`                                                                           | Founder                                  |
 | Klien    | `GET /api/clients/`                                                                               | Login                                    |
-|          | `POST`, `PUT /:id`, `DELETE /:id`, kredensial (`/api/clients/:client_id/credentials`, `DELETE /api/credentials/:id`) | Admin              |
+|          | `POST`, `PUT /:id`, kredensial (`/api/clients/:client_id/credentials`, `DELETE /api/credentials/:id`) | Admin               |
+|          | `DELETE /api/clients/:id`                                                                         | Founder                                  |
 | Konten   | `GET`, `POST`, `PUT /:id`, `DELETE /:id` di `/api/contents`                                       | Login (Member hanya miliknya)            |
 |          | `PATCH /api/contents/:id/status`                                                                  | Admin                                    |
 | Rapat    | `GET /api/meetings/`, `PATCH /api/meetings/actions/:action_id/status`                             | Login (Member hanya action item miliknya)|
@@ -56,10 +59,11 @@ Admin = Founder atau Admin. "Login" = semua user yang sudah login, dengan aturan
 |          | `POST`, `PUT /:id`, `DELETE /:id`                                                                 | Admin                                    |
 | Kategori | `GET /api/categories/`                                                                            | Login                                    |
 |          | `POST`, `DELETE /:id`                                                                             | Admin                                    |
-| Invoice  | Semua endpoint `/api/invoices` termasuk `/:id/profit`                                             | Admin                                    |
+| Invoice  | `GET`, `POST`, `PUT /:id`, `GET /:id/profit` di `/api/invoices`                                    | Admin                                    |
+|          | `DELETE /api/invoices/:id`, `POST /api/invoices/:id/profit`                                        | Founder                                  |
 | Aktivitas| `GET /api/activities/`                                                                            | Admin                                    |
 | Agensi   | `GET /api/agency/`                                                                                | Login                                    |
-|          | `PUT /api/agency/`                                                                                | Admin                                    |
+|          | `PUT /api/agency/`                                                                                | Founder                                  |
 
 Detail request dan response ada di Swagger.
 

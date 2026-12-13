@@ -63,7 +63,7 @@ func CreateTeamMember(c *gin.Context) {
 	}
 
 	if !canAssignRole(c, req.Role) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya Founder yang dapat menambahkan akun Founder"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya Founder yang dapat menambahkan akun Admin atau Founder"})
 		return
 	}
 	if len(req.Password) < minPasswordLength {
@@ -118,9 +118,21 @@ func UpdateTeamMember(c *gin.Context) {
 		return
 	}
 
-	// Admin tidak boleh mengubah akun Founder atau menaikkan siapa pun menjadi Founder.
-	if !canManageMember(c, team) || !canAssignRole(c, req.Role) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya Founder yang dapat mengubah akun atau role Founder"})
+	// Admin hanya mengelola akun anggota biasa. Akunnya sendiri boleh diubah (nama, email,
+	// password) asal role-nya tetap. Memberi/mencabut role Admin atau Founder hanya oleh Founder.
+	isSelf := team.ID == middleware.CurrentUserID(c)
+	roleChanged := !strings.EqualFold(strings.TrimSpace(team.Role), strings.TrimSpace(req.Role))
+	if !canManageMember(c, team) && !(isSelf && !roleChanged) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya Founder yang dapat mengubah akun Admin atau Founder"})
+		return
+	}
+	if roleChanged && (!canAssignRole(c, req.Role) || (isSelf && !isFounder(c))) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya Founder yang dapat memberi atau mengubah role Admin dan Founder"})
+		return
+	}
+	// Jangan sampai sistem kehilangan Founder terakhir
+	if roleChanged && team.Role == middleware.RoleFounder && countFounders() <= 1 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak bisa mengubah role Founder terakhir. Jadikan anggota lain Founder terlebih dahulu."})
 		return
 	}
 
@@ -178,8 +190,8 @@ func DeleteTeamMember(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Anda tidak dapat menghapus akun Anda sendiri"})
 		return
 	}
-	if !canManageMember(c, team) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya Founder yang dapat menghapus akun Founder"})
+	if team.Role == middleware.RoleFounder && countFounders() <= 1 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak bisa menghapus Founder terakhir"})
 		return
 	}
 
@@ -209,7 +221,7 @@ func ResetTeamPassword(c *gin.Context) {
 	}
 
 	if !canManageMember(c, member) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya Founder yang dapat mereset password Founder"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya Founder yang dapat mereset password akun Admin atau Founder"})
 		return
 	}
 
@@ -241,12 +253,23 @@ func ResetTeamPassword(c *gin.Context) {
 
 const minPasswordLength = 8
 
-// canAssignRole: hanya Founder yang boleh memberi role Founder.
-func canAssignRole(c *gin.Context, role string) bool {
-	return !strings.EqualFold(strings.TrimSpace(role), middleware.RoleFounder) || middleware.CurrentRole(c) == middleware.RoleFounder
+func isFounder(c *gin.Context) bool {
+	return middleware.CurrentRole(c) == middleware.RoleFounder
 }
 
-// canManageMember: akun Founder hanya boleh diubah/dihapus/direset oleh Founder.
+// canAssignRole: Founder boleh memberi role apa pun; Admin hanya jabatan anggota biasa
+// (bukan Admin/Founder), agar akses pengelola tidak menyebar tanpa sepengetahuan Founder.
+func canAssignRole(c *gin.Context, role string) bool {
+	return isFounder(c) || !middleware.IsPrivilegedRole(role)
+}
+
+// canManageMember: Founder mengelola semua akun; Admin hanya akun anggota biasa.
 func canManageMember(c *gin.Context, target models.TeamMember) bool {
-	return target.Role != middleware.RoleFounder || middleware.CurrentRole(c) == middleware.RoleFounder
+	return isFounder(c) || !middleware.IsPrivilegedRole(target.Role)
+}
+
+func countFounders() int64 {
+	var n int64
+	config.DB.Model(&models.TeamMember{}).Where("role = ?", middleware.RoleFounder).Count(&n)
+	return n
 }

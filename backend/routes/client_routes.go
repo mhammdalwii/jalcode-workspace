@@ -13,7 +13,7 @@ func SetupClientRoutes(r *gin.Engine) {
 		clientGroup.GET("/", controllers.GetClients)
 		clientGroup.POST("/", middleware.RequireRoles("Founder", "Admin"), controllers.CreateClient)
 		clientGroup.PUT("/:id", middleware.RequireRoles("Founder", "Admin"), controllers.UpdateClient)
-		clientGroup.DELETE("/:id", middleware.RequireRoles("Founder", "Admin"), controllers.DeleteClient)
+		clientGroup.DELETE("/:id", middleware.RequireFounder, controllers.DeleteClient)
 		// Brankas kredensial (password akun klien): hanya Admin/Founder, sama seperti di UI.
 		clientGroup.POST("/:client_id/credentials", middleware.RequireAdmin, controllers.CreateCredential)
 		r.DELETE("/api/credentials/:id", middleware.RequireAuth, middleware.RequireAdmin, controllers.DeleteCredential)

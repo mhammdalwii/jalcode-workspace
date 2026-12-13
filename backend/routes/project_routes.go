@@ -15,7 +15,7 @@ func SetupProjectRoutes(r *gin.Engine) {
 		projectGroup.PUT("/:id", controllers.UpdateProject)
 		projectGroup.POST("/", middleware.RequireRoles("Founder", "Admin"), controllers.CreateProject)
 		projectGroup.POST("/:id/attachments", controllers.UploadAttachment)
-		projectGroup.DELETE("/:id", middleware.RequireRoles("Founder", "Admin"), controllers.DeleteProject)
+		projectGroup.DELETE("/:id", middleware.RequireFounder, controllers.DeleteProject)
 		projectGroup.GET("/:id/requirement", controllers.GetRequirement)
 		projectGroup.POST("/:id/requirement", controllers.SaveRequirement)
 		r.DELETE("/api/attachments/:id", middleware.RequireAuth, controllers.DeleteAttachment)

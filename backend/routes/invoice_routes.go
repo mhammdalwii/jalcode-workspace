@@ -14,8 +14,8 @@ func InvoiceRoutes(r *gin.Engine) {
 		invoiceGroup.GET("/", middleware.RequireAdmin, controllers.GetInvoices)
 		invoiceGroup.POST("/", middleware.RequireAdmin, controllers.CreateInvoice)
 		invoiceGroup.PUT("/:id", middleware.RequireAdmin, controllers.UpdateInvoice)
-		invoiceGroup.DELETE("/:id", middleware.RequireAdmin, controllers.DeleteInvoice)
+		invoiceGroup.DELETE("/:id", middleware.RequireFounder, controllers.DeleteInvoice)
 		invoiceGroup.GET("/:id/profit", middleware.RequireAdmin, controllers.GetProfitSharing)
-		invoiceGroup.POST("/:id/profit", middleware.RequireAdmin, controllers.SaveProfitSharing)
+		invoiceGroup.POST("/:id/profit", middleware.RequireFounder, controllers.SaveProfitSharing)
 	}
 }
