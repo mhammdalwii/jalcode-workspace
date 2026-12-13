@@ -7,6 +7,7 @@ import (
 	"jalcode-api/middleware"
 	"jalcode-api/models"
 	"jalcode-api/utils"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -76,6 +77,38 @@ func checkContentTransition(c *gin.Context, content models.ContentPlan, to strin
 }
 
 // parseContentDate menerima "" (tanpa tanggal) atau "YYYY-MM-DD".
+// Penanda alasan di baris paling atas brief. Hanya satu yang disimpan: alasan lama diganti setiap
+// tahap berpindah, sedangkan riwayat lengkapnya ada di komentar.
+const (
+	rejectNotePrefix   = "❌ ALASAN DITOLAK: "
+	revisionNotePrefix = "✏️ CATATAN REVISI: "
+)
+
+// withStatusNote membuang penanda alasan lama dari brief, lalu menambahkan alasan baru (bila ada).
+func withStatusNote(notes, status, reason string) string {
+	notes = strings.TrimSpace(notes)
+	if strings.HasPrefix(notes, rejectNotePrefix) || strings.HasPrefix(notes, revisionNotePrefix) {
+		if i := strings.Index(notes, "\n\n"); i >= 0 {
+			notes = strings.TrimSpace(notes[i+2:])
+		} else {
+			notes = ""
+		}
+	}
+	if reason == "" {
+		return notes
+	}
+	prefix := rejectNotePrefix
+	if status != contentRejected {
+		prefix = revisionNotePrefix
+	}
+	// Satu baris saja agar mudah dibuang lagi pada perpindahan berikutnya
+	line := prefix + strings.Join(strings.Fields(reason), " ")
+	if notes == "" {
+		return line
+	}
+	return line + "\n\n" + notes
+}
+
 func parseContentDate(s string) (*time.Time, error) {
 	if s == "" {
 		return nil, nil
@@ -150,9 +183,22 @@ func GetContents(c *gin.Context) {
 		return
 	}
 
+	// Jumlah komentar per konten dalam satu query
+	var counts []struct {
+		ContentID uint
+		N         int64
+	}
+	config.DB.Model(&models.ContentComment{}).Select("content_id, COUNT(*) AS n").Group("content_id").Scan(&counts)
+	commentCounts := make(map[uint]int64, len(counts))
+	for _, row := range counts {
+		commentCounts[row.ContentID] = row.N
+	}
+
 	responses := make([]dto.ContentResponse, 0, len(contents))
 	for _, item := range contents {
-		responses = append(responses, toContentResponse(item))
+		resp := toContentResponse(item)
+		resp.CommentCount = commentCounts[item.ID]
+		responses = append(responses, resp)
 	}
 	c.JSON(http.StatusOK, gin.H{"data": responses})
 }
@@ -277,6 +323,9 @@ func UpdateContent(c *gin.Context) {
 	content.StartDate = startDate
 	content.PublishDate = pubDate
 	content.Notes = req.Notes
+	if oldStatus != req.Status {
+		content.Notes = withStatusNote(req.Notes, req.Status, "") // alasan lama sudah tidak relevan
+	}
 	content.PICs = nil // relasi diganti terpisah di bawah
 
 	if err := config.DB.Save(&content).Error; err != nil {
@@ -334,14 +383,7 @@ func UpdateContentStatus(c *gin.Context) {
 		return
 	}
 
-	// Alasan penolakan/revisi disimpan di atas catatan agar langsung terbaca oleh pemilik konten.
-	if reason != "" {
-		label := "❌ ALASAN DITOLAK: "
-		if req.Status != contentRejected {
-			label = "✏️ CATATAN REVISI: "
-		}
-		content.Notes = strings.TrimSpace(label + reason + "\n\n" + content.Notes)
-	}
+	content.Notes = withStatusNote(content.Notes, req.Status, reason)
 	content.Status = req.Status
 
 	if err := config.DB.Model(&content).Select("status", "notes").Updates(&content).Error; err != nil {
@@ -352,6 +394,16 @@ func UpdateContentStatus(c *gin.Context) {
 	uid := middleware.CurrentUserID(c)
 	utils.LogActivity(uid, "Memindah kartu konten", content.Title+" ke "+content.Status)
 	notifyContentStatus(content, oldStatus, uid, reason)
+	// Alasan juga masuk ke komentar sebagai riwayat diskusi (notifikasinya sudah dikirim di atas).
+	if reason != "" {
+		prefix := "Ide ditolak: "
+		if content.Status != contentRejected {
+			prefix = "Minta revisi: "
+		}
+		if _, err := saveContentComment(content, uid, prefix+reason, false); err != nil {
+			log.Println("⚠️  Gagal mencatat alasan sebagai komentar:", err)
+		}
+	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Status konten berhasil dipindah", "data": toContentResponse(content)})
 }
@@ -388,6 +440,7 @@ func DeleteContent(c *gin.Context) {
 		return
 	}
 	config.DB.Where("content_id = ?", content.ID).Delete(&models.Notification{})
+	config.DB.Where("content_id = ?", content.ID).Delete(&models.ContentComment{})
 	utils.LogActivity(middleware.CurrentUserID(c), "Menghapus rencana konten", content.Title)
 	c.JSON(http.StatusOK, gin.H{"message": "Konten berhasil dihapus"})
 }

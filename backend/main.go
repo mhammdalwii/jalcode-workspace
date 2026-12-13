@@ -69,6 +69,7 @@ func main() {
 		&models.MeetingNote{},
 		&models.MeetingActionItem{},
 		&models.TaskComment{},
+		&models.ContentComment{},
 		&models.Notification{},
 	)
 

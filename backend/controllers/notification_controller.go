@@ -183,13 +183,15 @@ func MarkAllNotificationsRead(c *gin.Context) {
 // ---------------------------------------------------------------------------
 
 // StartTaskReminders mengecek tenggat tugas setiap jam: memberi tahu penanggung jawab saat tenggat
-// tinggal besok dan saat tugas mulai terlambat, masing-masing sekali per tugas. Tanggal mengikuti
+// tinggal besok dan saat tugas mulai terlambat, masing-masing sekali per tugas. Jadwal tayang
+// konten ikut dicek di putaran yang sama (RunContentReminders). Tanggal mengikuti
 // zona waktu server (atur env TZ, mis. TZ=Asia/Jakarta).
 func StartTaskReminders() {
 	go func() {
 		time.Sleep(30 * time.Second) // beri waktu server selesai start
 		for {
 			RunTaskReminders(time.Now())
+			RunContentReminders(time.Now())
 			cleanupOldNotifications()
 			time.Sleep(time.Hour)
 		}

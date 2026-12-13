@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { AlertTriangle, CalendarRange, Captions, Link2, Pencil, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarRange, Captions, Link2, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { ContentPlan } from "@/types";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Pagination from "@/components/ui/Pagination";
@@ -78,6 +78,12 @@ export default function ContentListTable({ contents, viewer, onOpen, onEdit, onD
                         {pillar && <span>· {pillar}</span>}
                         {content.asset_url && <Link2 size={13} className="text-slate-400" aria-label="Ada link aset" />}
                         {content.caption && <Captions size={13} className="text-slate-400" aria-label="Caption sudah ditulis" />}
+                        {!!content.comment_count && (
+                          <button type="button" onClick={() => onOpen(content)} className="inline-flex items-center gap-0.5 font-medium tabular-nums text-slate-500 hover:text-primary" aria-label={`Lihat ${content.comment_count} komentar`}>
+                            <MessageSquare size={12} />
+                            {content.comment_count}
+                          </button>
+                        )}
                       </div>
                       {alertNote && content.notes && (
                         <p className="mt-2 line-clamp-2 flex gap-1 rounded-lg bg-red-50/70 px-2 py-1.5 text-xs text-red-700">

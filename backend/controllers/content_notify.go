@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"log"
+	"time"
 
 	"jalcode-api/config"
 	"jalcode-api/models"
@@ -93,5 +94,78 @@ func notifyContentStatus(content models.ContentPlan, from string, actorID uint, 
 	case content.Status == contentScheduled:
 		notifyContent(contentOwnerIDs(content, actorID), actorID, models.NotifContentApproved,
 			actor+" menyetujui & menjadwalkan konten", content.Title, content.ID)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Pengingat jadwal tayang (dipanggil tiap jam bersama pengingat tugas)
+// ---------------------------------------------------------------------------
+
+func uniqueIDs(lists ...[]uint) []uint {
+	seen := map[uint]bool{}
+	out := []uint{}
+	for _, list := range lists {
+		for _, id := range list {
+			if id != 0 && !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+	return out
+}
+
+// notifyContentOnce mengirim notifikasi hanya ke penerima yang belum menerima jenis yang sama untuk
+// konten ini sejak `since`. Patokannya tanggal tayang, jadi konten yang dijadwal ulang akan
+// diingatkan lagi untuk jadwal barunya.
+func notifyContentOnce(recipients []uint, kind, title, body string, contentID uint, since time.Time) {
+	pending := make([]uint, 0, len(recipients))
+	for _, uid := range recipients {
+		var n int64
+		config.DB.Model(&models.Notification{}).
+			Where("user_id = ? AND content_id = ? AND type = ? AND created_at >= ?", uid, contentID, kind, since).
+			Count(&n)
+		if n == 0 {
+			pending = append(pending, uid)
+		}
+	}
+	notifyContent(pending, 0, kind, title, body, contentID)
+}
+
+// RunContentReminders mengingatkan konten yang tayang besok tapi belum siap (atau perlu diunggah),
+// dan konten yang lewat jadwal tayang tapi belum Published (maks. 7 hari ke belakang).
+func RunContentReminders(now time.Time) {
+	today := now.Format("2006-01-02")
+	tomorrow := now.AddDate(0, 0, 1).Format("2006-01-02")
+	weekAgo := now.AddDate(0, 0, -7).Format("2006-01-02")
+
+	var soon []models.ContentPlan
+	config.DB.Preload("PICs").
+		Where("status IN ? AND DATE(publish_date) = ?", []string{contentIdea, contentDrafting, contentReview, contentScheduled}, tomorrow).
+		Find(&soon)
+	for _, c := range soon {
+		owners := contentOwnerIDs(c, 0)
+		var recipients []uint
+		var title string
+		switch c.Status {
+		case contentScheduled:
+			recipients, title = owners, "Konten tayang besok, siapkan unggahannya"
+		case contentIdea:
+			recipients, title = uniqueIDs(founderIDs(0), owners), "Tayang besok, tapi idenya belum disetujui"
+		case contentReview:
+			recipients, title = uniqueIDs(managerIDs(0), owners), "Tayang besok, masih menunggu review"
+		default:
+			recipients, title = owners, "Tayang besok, masih tahap produksi"
+		}
+		notifyContentOnce(recipients, models.NotifContentDueSoon, title, c.Title, c.ID, c.PublishDate.AddDate(0, 0, -2))
+	}
+
+	var overdue []models.ContentPlan
+	config.DB.Preload("PICs").
+		Where("status NOT IN ? AND DATE(publish_date) < ? AND DATE(publish_date) >= ?", []string{contentPublished, contentRejected}, today, weekAgo).
+		Find(&overdue)
+	for _, c := range overdue {
+		recipients := uniqueIDs(managerIDs(0), contentOwnerIDs(c, 0))
+		notifyContentOnce(recipients, models.NotifContentOverdue, "Konten melewati jadwal tayang", c.Title+" · masih tahap "+c.Status, c.ID, *c.PublishDate)
 	}
 }

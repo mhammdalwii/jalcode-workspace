@@ -26,14 +26,17 @@ func TestAllRoutesRegisterWithoutConflict(t *testing.T) {
 	SetupNotificationRoutes(r)
 
 	want := map[string]bool{
-		"GET /api/tasks/:id/comments":               false,
-		"POST /api/tasks/:id/comments":              false,
-		"DELETE /api/tasks/:id/comments/:commentId": false,
-		"GET /api/notifications/":                   false,
-		"POST /api/notifications/read-all":          false,
-		"PATCH /api/notifications/:id/read":         false,
-		"POST /api/auth/logout":                     false,
-		"POST /api/auth/logout-all":                 false,
+		"GET /api/tasks/:id/comments":                  false,
+		"POST /api/tasks/:id/comments":                 false,
+		"DELETE /api/tasks/:id/comments/:commentId":    false,
+		"GET /api/notifications/":                      false,
+		"POST /api/notifications/read-all":             false,
+		"PATCH /api/notifications/:id/read":            false,
+		"POST /api/auth/logout":                        false,
+		"POST /api/auth/logout-all":                    false,
+		"GET /api/contents/:id/comments":               false,
+		"POST /api/contents/:id/comments":              false,
+		"DELETE /api/contents/:id/comments/:commentId": false,
 	}
 	for _, rt := range r.Routes() {
 		key := rt.Method + " " + rt.Path

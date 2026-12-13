@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Calendar, Link2, Captions } from "lucide-react";
+import { AlertTriangle, Calendar, Link2, Captions, MessageSquare } from "lucide-react";
 import { ContentPlan } from "@/types";
 import { AvatarStack, Badge, cn, formatDate } from "@/components/ui/kit";
 import ContentStatusActions, { type ContentStatusChange } from "@/components/content/ContentStatusActions";
@@ -120,6 +120,12 @@ export default function ContentKanban({ contents, viewer, onOpen, onStatusChange
                               {content.priority && <span className={cn("h-2 w-2 rounded-full", PRIORITY_DOT[content.priority] ?? "bg-slate-300")} title={`Prioritas ${content.priority}`} />}
                               {content.asset_url && <Link2 size={13} aria-label="Ada link aset" />}
                               {content.caption && <Captions size={13} aria-label="Caption sudah ditulis" />}
+                              {!!content.comment_count && (
+                                <span className="inline-flex items-center gap-0.5 text-[11px] font-medium tabular-nums text-slate-500" aria-label={`${content.comment_count} komentar`}>
+                                  <MessageSquare size={12} />
+                                  {content.comment_count}
+                                </span>
+                              )}
                               {dateKey(content.publish_date) && (
                                 <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums", overdue ? "bg-red-50 text-red-600" : "bg-slate-100 text-slate-600")}>
                                   <Calendar size={11} />

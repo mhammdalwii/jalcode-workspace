@@ -18,7 +18,7 @@ Versi saat ini: **v2** (tag `v2.0.0`).
 - **Tugas Tim**: penanggung jawab, tenggat, status `Belum → Dikerjakan → Perlu dicek → Selesai`. Status "Selesai" dikonfirmasi oleh pemberi tugas atau Admin. Setiap tugas punya panel detail dengan **komentar**; tugas yang dikembalikan bisa disertai alasan.
 - **Notifikasi** (ikon lonceng): tugas baru, siap dicek, diterima, dikembalikan, komentar baru, tenggat besok, dan terlambat. Diperbarui otomatis tiap menit.
 - **Rekap tim** (Admin, di menu Tugas Tim): per anggota — tugas aktif, perlu dicek, selesai, persentase tepat waktu, dan yang terlambat.
-- **Kalender konten**: tampilan kalender bulanan (seret untuk menggeser jadwal tayang), papan per tahap, dan daftar. Alur: Ide → (Founder setuju) Produksi ⇄ Review → Terjadwal → Published; ide yang ditolak bisa diperbaiki lalu diajukan ulang. Setiap konten punya brief, link desain, caption siap salin, format, dan PIC. Pihak terkait diberi notifikasi di setiap tahap.
+- **Kalender konten**: tampilan kalender bulanan (seret untuk menggeser jadwal tayang), papan per tahap, dan daftar. Alur: Ide → (Founder setuju) Produksi ⇄ Review → Terjadwal → Published; ide yang ditolak bisa diperbaiki lalu diajukan ulang. Setiap konten punya brief, link desain, caption siap salin, format, dan PIC. Pihak terkait diberi notifikasi di setiap tahap, dan setiap konten punya kolom diskusi (alasan tolak/revisi ikut tercatat di sana). Pengingat otomatis: H-1 jadwal tayang bila konten belum siap atau perlu diunggah, dan saat lewat jadwal tapi belum Published.
 - **Klien & kredensial** (kredensial terenkripsi), **Rapat** beserta action item, **Mentee**, **Pricelist**, **Invoice** dan bagi hasil.
 - Command palette (`Ctrl+K`), dark mode, tampilan kartu di HP.
 

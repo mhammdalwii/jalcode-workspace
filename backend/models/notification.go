@@ -21,6 +21,9 @@ const (
 	NotifContentReview   = "content_review"   // konten siap direview
 	NotifContentRevision = "content_revision" // konten dikembalikan untuk direvisi
 	NotifContentAssigned = "content_assigned" // kamu menjadi PIC konten
+	NotifContentComment  = "content_comment"  // komentar baru di konten yang kamu ikuti
+	NotifContentDueSoon  = "content_due_soon" // jadwal tayang besok, konten belum siap / perlu diunggah
+	NotifContentOverdue  = "content_overdue"  // lewat jadwal tayang tapi belum Published
 )
 
 // Notification adalah pemberitahuan untuk satu penerima.
