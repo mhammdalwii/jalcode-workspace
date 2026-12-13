@@ -76,6 +76,8 @@ Buka `http://localhost:3000`.
 
 ### Pengecekan sebelum commit
 
+Pengecekan yang sama dijalankan otomatis oleh GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) di setiap Pull Request.
+
 ```bash
 # backend
 cd backend && gofmt -l . && go vet ./... && go test ./...
@@ -111,8 +113,8 @@ Container di VPS:
 
 Catatan produksi:
 
-- `.env` di VPS wajib berisi `APP_ENV=production`, `JWT_SECRET` dan `JWT_REFRESH_SECRET` yang berbeda dan tidak kosong (jika tidak, backend menolak start), serta `ENCRYPTION_KEY` 32 karakter.
-- **Jangan ganti `ENCRYPTION_KEY`** setelah ada data, karena kredensial klien yang sudah tersimpan tidak akan bisa dibuka.
+- `.env` di VPS wajib berisi `APP_ENV=production`, `JWT_SECRET` dan `JWT_REFRESH_SECRET` yang berbeda dan tidak kosong (jika tidak, backend menolak start), serta `ENCRYPTION_KEY` tepat 32 karakter (`openssl rand -hex 16`). Jika salah satu tidak valid, backend menolak start.
+- **Jangan ganti `ENCRYPTION_KEY`** setelah ada data, karena kredensial klien yang sudah tersimpan tidak akan bisa dibuka. Pengecualian: kredensial lama yang dibuat dengan kunci bawaan versi sebelumnya otomatis dienkripsi ulang dengan kunci dari `.env` saat backend start.
 - Folder `backend/uploads` di-mount ke container. Ikutkan dalam backup bersama database.
 
 Backup database secara manual:

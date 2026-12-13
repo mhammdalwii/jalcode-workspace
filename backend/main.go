@@ -44,6 +44,7 @@ func main() {
 	config.ConnectDatabase()
 	// Dicek setelah ConnectDatabase karena .env baru dimuat di sana (godotenv.Load).
 	checkJWTSecrets()
+	checkEncryptionKey()
 	config.ConnectRedis()
 	log.Println("Memulai migrasi database...")
 	errMigrate := config.DB.AutoMigrate(
@@ -77,6 +78,7 @@ func main() {
 	// Tugas lama hanya punya centang is_done: samakan ke kolom status yang baru.
 	config.DB.Exec("UPDATE tasks SET status = 'done', completed_at = COALESCE(completed_at, updated_at) WHERE is_done = true AND status <> 'done'")
 	config.DB.Exec("ALTER TABLE meeting_action_items DROP COLUMN IF EXISTS pic_id CASCADE;")
+	migrateLegacyCredentials()
 
 	var count int64
 	config.DB.Model(&models.TeamMember{}).Count(&count)
@@ -166,5 +168,49 @@ func checkJWTSecrets() {
 	}
 	if os.Getenv("JWT_SECRET") == os.Getenv("JWT_REFRESH_SECRET") {
 		log.Fatal("💥 JWT_SECRET dan JWT_REFRESH_SECRET harus berbeda.")
+	}
+}
+
+// checkEncryptionKey menghentikan server jika ENCRYPTION_KEY tidak valid.
+// Dulu kunci bawaan dipakai diam-diam; sekarang wajib diisi di .env.
+func checkEncryptionKey() {
+	if err := utils.CheckEncryptionKey(); err != nil {
+		log.Fatalf("💥 %v. Server tidak dijalankan. Buat dengan: openssl rand -hex 16", err)
+	}
+	if utils.IsLegacyEncryptionKey() {
+		log.Println("⚠️  ENCRYPTION_KEY sama dengan kunci bawaan lama yang tertulis di kode. Ganti dengan kunci acak.")
+	}
+}
+
+// migrateLegacyCredentials mengenkripsi ulang password kredensial klien yang masih
+// memakai kunci bawaan lama, supaya tetap bisa dibuka dengan ENCRYPTION_KEY dari .env.
+// Aman dijalankan berulang: data yang sudah memakai kunci sekarang tidak diubah.
+func migrateLegacyCredentials() {
+	var creds []models.Credential
+	if err := config.DB.Select("id", "password").Find(&creds).Error; err != nil {
+		log.Println("⚠️  Gagal membaca kredensial untuk migrasi kunci:", err)
+		return
+	}
+	migrated, broken := 0, 0
+	for _, cred := range creds {
+		newText, changed, err := utils.ReencryptLegacy(cred.Password)
+		if err != nil {
+			broken++
+			continue
+		}
+		if !changed {
+			continue
+		}
+		if err := config.DB.Model(&models.Credential{}).Where("id = ?", cred.ID).UpdateColumn("password", newText).Error; err != nil {
+			log.Printf("⚠️  Gagal menyimpan kredensial #%d hasil enkripsi ulang: %v", cred.ID, err)
+			continue
+		}
+		migrated++
+	}
+	if migrated > 0 {
+		log.Printf("🔐 %d kredensial dienkripsi ulang dengan ENCRYPTION_KEY yang baru.", migrated)
+	}
+	if broken > 0 {
+		log.Printf("⚠️  %d kredensial tidak bisa dibuka dengan kunci mana pun (kemungkinan dibuat dengan kunci lain).", broken)
 	}
 }
