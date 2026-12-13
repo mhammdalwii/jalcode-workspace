@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"jalcode-api/config"
 	"jalcode-api/dto"
+	"jalcode-api/middleware"
 	"jalcode-api/models"
 	"jalcode-api/utils"
 	"net/http"
@@ -247,6 +248,7 @@ func DeleteInvoice(c *gin.Context) {
 
 	// GORM otomatis menghapus items karena ada constraint OnDelete:CASCADE
 	config.DB.Delete(&invoice)
+	utils.LogActivity(middleware.CurrentUserID(c), "Menghapus tagihan", invoice.InvoiceNumber)
 	if config.RDB != nil {
 		config.RDB.Del(config.Ctx, "dashboard_utama_data")
 	}
@@ -309,6 +311,7 @@ func SaveProfitSharing(c *gin.Context) {
 		return
 	}
 
+	utils.LogActivity(middleware.CurrentUserID(c), "Mengunci pembagian bagi hasil", "Invoice ID: "+invoiceIDStr)
 	c.JSON(http.StatusOK, gin.H{"message": "Pembagian komisi berhasil dikunci!"})
 }
 

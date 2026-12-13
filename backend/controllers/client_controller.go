@@ -3,7 +3,9 @@ package controllers
 import (
 	"jalcode-api/config"
 	"jalcode-api/dto"
+	"jalcode-api/middleware"
 	"jalcode-api/models"
+	"jalcode-api/utils"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -40,6 +42,7 @@ func CreateClient(c *gin.Context) {
 		return
 	}
 
+	utils.LogActivity(middleware.CurrentUserID(c), "Menambahkan klien", client.Company+" ("+client.Name+")")
 	c.JSON(http.StatusOK, gin.H{"message": "Data klien berhasil ditambahkan", "data": client})
 }
 
@@ -108,6 +111,7 @@ func UpdateClient(c *gin.Context) {
 	client.Address = req.Address
 
 	config.DB.Save(&client)
+	utils.LogActivity(middleware.CurrentUserID(c), "Memperbarui data klien", client.Company)
 	c.JSON(http.StatusOK, gin.H{"message": "Data klien berhasil diperbarui", "data": client})
 }
 
@@ -128,6 +132,10 @@ func DeleteClient(c *gin.Context) {
 		return
 	}
 
-	config.DB.Delete(&client)
+	if err := config.DB.Delete(&client).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus klien"})
+		return
+	}
+	utils.LogActivity(middleware.CurrentUserID(c), "Menghapus klien", client.Company+" ("+client.Name+")")
 	c.JSON(http.StatusOK, gin.H{"message": "Data klien berhasil dihapus"})
 }

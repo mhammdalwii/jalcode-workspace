@@ -3,7 +3,9 @@ package controllers
 import (
 	"jalcode-api/config"
 	"jalcode-api/dto"
+	"jalcode-api/middleware"
 	"jalcode-api/models"
+	"jalcode-api/utils"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -88,5 +90,6 @@ func UpdateAgencyProfile(c *gin.Context) {
 		Logo:    profile.Logo,
 	}
 
+	utils.LogActivity(middleware.CurrentUserID(c), "Mengubah profil agensi", "Nama, kontak, atau logo di dokumen")
 	c.JSON(http.StatusOK, gin.H{"message": "Profil agensi berhasil diperbarui", "data": response})
 }

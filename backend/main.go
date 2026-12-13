@@ -116,7 +116,9 @@ func main() {
 	// Kompresi gzip untuk respons API (payload dashboard jauh lebih kecil di jaringan)
 	r.Use(middleware.Gzip())
 	r.Use(middleware.SecurityHeaders())
-	r.Static("/uploads", "./uploads")
+	// File lampiran hanya lewat link bertanda tangan (lihat filesign), bukan folder terbuka.
+	r.GET("/uploads/:name", controllers.ServeUpload)
+	r.HEAD("/uploads/:name", controllers.ServeUpload)
 
 	r.Use(cors.New(cors.Config{
 		//  frontend Next.js/React yang biasanya jalan di port 3000

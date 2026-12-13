@@ -89,6 +89,7 @@ func CreateTeamMember(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal menambahkan anggota (email mungkin sudah dipakai)"})
 		return
 	}
+	utils.LogActivity(middleware.CurrentUserID(c), "Menambahkan anggota tim", input.Name+" ("+input.Role+")")
 	input.Password = "" // Sembunyikan saat return JSON
 	c.JSON(http.StatusCreated, gin.H{"message": "Anggota tim berhasil ditambahkan!", "data": input})
 }
@@ -137,6 +138,8 @@ func UpdateTeamMember(c *gin.Context) {
 	}
 
 	credentialsChanged := team.Role != req.Role
+	oldRole := team.Role
+	passwordChanged := req.Password != ""
 	team.Name = req.Name
 	team.Role = req.Role
 	team.Email = req.Email
@@ -164,6 +167,14 @@ func UpdateTeamMember(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal memperbarui anggota (email mungkin sudah dipakai)"})
 		return
 	}
+	actor := middleware.CurrentUserID(c)
+	if roleChanged {
+		utils.LogActivity(actor, "Mengubah role anggota", team.Name+": "+oldRole+" → "+team.Role)
+	}
+	if passwordChanged && !isSelf {
+		utils.LogActivity(actor, "Mengganti password anggota", team.Name)
+	}
+	utils.LogActivity(actor, "Memperbarui data anggota", team.Name)
 	team.Password = ""
 	c.JSON(http.StatusOK, gin.H{"message": "Data anggota berhasil diperbarui", "data": team})
 }
@@ -201,6 +212,7 @@ func DeleteTeamMember(c *gin.Context) {
 		return
 	}
 
+	utils.LogActivity(middleware.CurrentUserID(c), "Menghapus anggota tim", team.Name+" ("+team.Role+")")
 	c.JSON(http.StatusOK, gin.H{"message": "Anggota tim berhasil dihapus"})
 }
 
@@ -244,6 +256,7 @@ func ResetTeamPassword(c *gin.Context) {
 		return
 	}
 
+	utils.LogActivity(middleware.CurrentUserID(c), "Mereset password anggota", member.Name)
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{
 		"message":            "Password berhasil direset",

@@ -1,6 +1,7 @@
 package models
 
 import (
+	"fmt"
 	"jalcode-api/config"
 	"time"
 
@@ -20,16 +21,21 @@ type TeamMember struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+// AuthCacheKey: cache Redis berisi role & versi token anggota, dipakai RequireAuth.
+// Dihapus setiap akun disimpan/dihapus agar perubahan role, password, atau penghapusan
+// langsung berlaku di request berikutnya.
+func AuthCacheKey(id uint) string { return fmt.Sprintf("auth:user:%d", id) }
+
 func (i *TeamMember) AfterSave(tx *gorm.DB) (err error) {
 	if config.RDB != nil {
-		config.RDB.Del(config.Ctx, "dashboard_utama_data")
+		config.RDB.Del(config.Ctx, "dashboard_utama_data", AuthCacheKey(i.ID))
 	}
 	return
 }
 
 func (i *TeamMember) AfterDelete(tx *gorm.DB) (err error) {
 	if config.RDB != nil {
-		config.RDB.Del(config.Ctx, "dashboard_utama_data")
+		config.RDB.Del(config.Ctx, "dashboard_utama_data", AuthCacheKey(i.ID))
 	}
 	return
 }

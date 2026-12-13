@@ -30,6 +30,12 @@ Versi saat ini: **v2** (tag `v2.0.0`).
 | **Admin**   | Operasional penuh: kelola proyek, tugas, konten, klien, kredensial, rapat, mentee, pricelist, invoice, riwayat aktivitas, dan akun anggota biasa. Bagi hasil & profil agensi hanya bisa dilihat. Boleh mengedit akunnya sendiri, tapi tidak mengubah role-nya. |
 | **Member**  | Lihat semua proyek dan pricelist. Ubah status, tugas, lampiran, dan requirement hanya di proyek tempat ia ditugaskan. Konten: buat ide dan edit miliknya sendiri. Rapat: centang action item miliknya. Mentee: hanya bimbingannya. Tidak ada akses keuangan. |
 
+Keamanan tambahan:
+
+- File lampiran hanya bisa dibuka lewat link sementara (24–48 jam) yang diberikan aplikasi kepada pengguna yang login. Link yang bocor berhenti berlaku sendiri.
+- Menghapus anggota, mengganti password, atau mengubah role langsung berlaku: sesi lama orang itu ditolak di request berikutnya.
+- Aksi sensitif (akun & role, reset password, klien, profil agensi, buka brankas kredensial, hapus tagihan, bagi hasil) tercatat di **Riwayat Tim**.
+
 Aturan dicek di **backend** (`backend/middleware/role_middleware.go`, `backend/controllers/access.go`). Frontend hanya menyembunyikan tombol.
 
 ---
