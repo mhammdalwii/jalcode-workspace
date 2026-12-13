@@ -3,11 +3,9 @@ package controllers
 import (
 	"encoding/json"
 	"jalcode-api/config"
-	"jalcode-api/dto"
 	"jalcode-api/middleware"
 	"jalcode-api/models"
 	"net/http"
-	"strings"
 	"sync" // 🚀 IMPORT SYNC UNTUK GOROUTINES
 	"time"
 
@@ -98,28 +96,8 @@ func GetDashboardInit(c *gin.Context) {
 		})
 	}
 
-	// Bersihkan Content
-	var cleanContents []dto.ContentResponse
-	for _, cItem := range contents {
-		picsRes := []dto.TeamMemberResponse{}
-		for _, pic := range cItem.PICs {
-			picsRes = append(picsRes, dto.TeamMemberResponse{
-				ID: pic.ID, Name: pic.Name, Role: pic.Role, Email: pic.Email,
-			})
-		}
-
-		var platforms []string
-		if cItem.Platform != "" {
-			platforms = strings.Split(cItem.Platform, ", ")
-		}
-
-		cleanContents = append(cleanContents, dto.ContentResponse{
-			ID: cItem.ID, Title: cItem.Title, Platform: platforms, Status: cItem.Status,
-			Pillar: cItem.Pillar, Priority: cItem.Priority, AssetURL: cItem.AssetURL,
-			StartDate: cItem.StartDate, PublishDate: cItem.PublishDate,
-			PICs: picsRes, Notes: cItem.Notes, CreatedByID: cItem.CreatedByID, CreatedAt: cItem.CreatedAt,
-		})
-	}
+	// Konten: bentuk sama persis dengan GET /api/contents (termasuk format, caption, jumlah komentar)
+	cleanContents := contentResponses(contents)
 
 	// Bersihkan Invoice
 	var cleanInvoices []gin.H
