@@ -169,21 +169,9 @@ func toContentResponse(item models.ContentPlan) dto.ContentResponse {
 	}
 }
 
-// @Summary Ambil semua rencana konten
-// @Description Mengambil daftar ide dan jadwal konten internal Jalcode
-// @Tags Contents
-// @Produce json
-// @Success 200 {object} map[string]interface{}
-// @Security BearerAuth
-// @Router /api/contents/ [get]
-func GetContents(c *gin.Context) {
-	var contents []models.ContentPlan
-	if err := config.DB.Preload("PICs").Order("created_at desc").Find(&contents).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data konten"})
-		return
-	}
-
-	// Jumlah komentar per konten dalam satu query
+// contentResponses mengubah daftar konten ke bentuk respons API beserta jumlah komentarnya.
+// Dipakai GET /api/contents dan dashboard agar keduanya selalu mengirim kolom yang sama.
+func contentResponses(contents []models.ContentPlan) []dto.ContentResponse {
 	var counts []struct {
 		ContentID uint
 		N         int64
@@ -200,7 +188,24 @@ func GetContents(c *gin.Context) {
 		resp.CommentCount = commentCounts[item.ID]
 		responses = append(responses, resp)
 	}
-	c.JSON(http.StatusOK, gin.H{"data": responses})
+	return responses
+}
+
+// @Summary Ambil semua rencana konten
+// @Description Mengambil daftar ide dan jadwal konten internal Jalcode
+// @Tags Contents
+// @Produce json
+// @Success 200 {object} map[string]interface{}
+// @Security BearerAuth
+// @Router /api/contents/ [get]
+func GetContents(c *gin.Context) {
+	var contents []models.ContentPlan
+	if err := config.DB.Preload("PICs").Order("created_at desc").Find(&contents).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data konten"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": contentResponses(contents)})
 }
 
 // @Summary Tambah rencana konten baru
