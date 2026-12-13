@@ -13,6 +13,7 @@ go run main.go         # atau: air
 
 - API: `http://localhost:8080`
 - Swagger: `http://localhost:8080/api/docs/index.html`
+- Health check: `http://localhost:8080/api/health`
 
 ## Autentikasi
 

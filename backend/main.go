@@ -2,6 +2,7 @@ package main
 
 import (
 	"jalcode-api/config"
+	"jalcode-api/controllers"
 	"jalcode-api/docs"
 	"jalcode-api/middleware"
 	"jalcode-api/models"
@@ -125,6 +126,9 @@ func main() {
 		AllowCredentials: true,
 		MaxAge:           12 * time.Hour,
 	}))
+
+	// Untuk pemantau uptime (UptimeRobot dll) dan health check deploy.
+	r.GET("/api/health", controllers.HealthCheck)
 
 	r.GET("/api/ping", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"message": "Server Go berjalan lancar! Robot CI/CD Versi 2 Aktif 🔥"})

@@ -12,3 +12,7 @@ backend/*.out
 # File lokal di server (jangan di-commit)
 backend/.env.db
 backend/docker-compose.override.yml
+
+# File upload dari pengguna (lokal & server) tidak di-commit
+backend/uploads/*
+!backend/uploads/.gitkeep

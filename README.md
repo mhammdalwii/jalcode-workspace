@@ -99,7 +99,7 @@ Workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) berjalan
 1. SSH ke VPS lalu `cd ~/jalcode-workspace`.
 2. `git reset --hard origin/main`. File yang tidak dilacak git (`backend/.env` dan file override lokal) tetap aman.
 3. `docker compose up -d --build` di folder `backend/`.
-4. Cek kesehatan ke `/api/docs/index.html`. Jika gagal, 50 baris log terakhir ditampilkan.
+4. Cek kesehatan ke `/api/health`. Jika gagal, 50 baris log terakhir ditampilkan.
 
 Secrets GitHub yang dibutuhkan: `VPS_HOST`, `VPS_USERNAME`, `VPS_SSH_KEY`.
 
@@ -117,11 +117,44 @@ Catatan produksi:
 - **Jangan ganti `ENCRYPTION_KEY`** setelah ada data, karena kredensial klien yang sudah tersimpan tidak akan bisa dibuka. Pengecualian: kredensial lama yang dibuat dengan kunci bawaan versi sebelumnya otomatis dienkripsi ulang dengan kunci dari `.env` saat backend start.
 - Folder `backend/uploads` di-mount ke container. Ikutkan dalam backup bersama database.
 
-Backup database secara manual:
+### Backup dan restore
+
+Script ada di `backend/scripts/` dan ikut ter-deploy ke VPS.
+
+**Backup** (database + folder `uploads`), hasilnya di `~/backups/jalcode/`:
 
 ```bash
-docker exec jalcode-postgres pg_dump -U <user_db> <nama_db> | gzip > backup-$(date +%F).sql.gz
+bash ~/jalcode-workspace/backend/scripts/backup.sh
 ```
+
+Jalankan sekali secara manual dulu untuk memastikan berhasil (sekaligus membuat foldernya). Setelah itu pasang backup otomatis setiap hari jam 02:00: jalankan `crontab -e` di VPS lalu tambahkan
+
+```cron
+0 2 * * * bash $HOME/jalcode-workspace/backend/scripts/backup.sh >> $HOME/backups/jalcode/backup.log 2>&1
+```
+
+Pengaturan opsional (tulis di depan perintah pada baris cron, mis. `RETENTION_DAYS=30 bash ...`):
+
+| Variabel          | Fungsi                                                             | Default              |
+| ----------------- | ------------------------------------------------------------------ | -------------------- |
+| `BACKUP_DIR`      | Folder tujuan                                                      | `~/backups/jalcode`  |
+| `RETENTION_DAYS`  | Backup lebih tua dari N hari dihapus                               | `14`                 |
+| `RCLONE_REMOTE`   | Salin juga ke luar VPS lewat [rclone](https://rclone.org), mis. `gdrive:jalcode-backup` | kosong |
+| `HEALTHCHECK_URL` | Di-ping saat backup sukses / gagal (mis. healthchecks.io), agar ada notifikasi jika backup berhenti | kosong |
+
+User dan nama database diambil dari environment container `jalcode-postgres`, jadi tidak ada password di script.
+
+**Restore** (menimpa database sekarang; API dihentikan sebentar selama proses):
+
+```bash
+bash ~/jalcode-workspace/backend/scripts/restore.sh ~/backups/jalcode/db_<tanggal>.dump [~/backups/jalcode/uploads_<tanggal>.tar.gz]
+```
+
+Simpan juga isi `backend/.env` (terutama `ENCRYPTION_KEY`) di password manager. Tanpa kunci itu, kredensial klien di backup tidak bisa dibuka.
+
+### Pemantauan uptime
+
+`GET /api/health` mengembalikan `200` jika API dan database sehat, `503` jika database tidak bisa dihubungi. Daftarkan URL `https://<domain-api>/api/health` di layanan pemantau gratis seperti UptimeRobot (cek tiap 5 menit, notifikasi email/Telegram).
 
 ### Frontend
 
