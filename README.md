@@ -15,7 +15,9 @@ Versi saat ini: **v2** (tag `v2.0.0`).
 
 - **Ringkasan**: statistik proyek, kartu "Tugas perlu perhatian" (perlu dicek dan terlambat).
 - **Proyek**: daftar proyek, panel detail, lampiran, requirement, tim yang ditugaskan.
-- **Tugas Tim**: penanggung jawab, tenggat, status `Belum → Dikerjakan → Perlu dicek → Selesai`. Status "Selesai" dikonfirmasi oleh pemberi tugas atau Admin.
+- **Tugas Tim**: penanggung jawab, tenggat, status `Belum → Dikerjakan → Perlu dicek → Selesai`. Status "Selesai" dikonfirmasi oleh pemberi tugas atau Admin. Setiap tugas punya panel detail dengan **komentar**; tugas yang dikembalikan bisa disertai alasan.
+- **Notifikasi** (ikon lonceng): tugas baru, siap dicek, diterima, dikembalikan, komentar baru, tenggat besok, dan terlambat. Diperbarui otomatis tiap menit.
+- **Rekap tim** (Admin, di menu Tugas Tim): per anggota — tugas aktif, perlu dicek, selesai, persentase tepat waktu, dan yang terlambat.
 - **Konten**: tabel dan papan kanban (Ide → Disetujui → dst).
 - **Klien & kredensial** (kredensial terenkripsi), **Rapat** beserta action item, **Mentee**, **Pricelist**, **Invoice** dan bagi hasil.
 - Command palette (`Ctrl+K`), dark mode, tampilan kartu di HP.
@@ -113,6 +115,7 @@ Container di VPS:
 
 Catatan produksi:
 
+- `.env` di VPS sebaiknya berisi `TZ=Asia/Jakarta` (atau zona waktu tim) agar pengingat tenggat tepat waktu.
 - `.env` di VPS wajib berisi `APP_ENV=production`, `JWT_SECRET` dan `JWT_REFRESH_SECRET` yang berbeda dan tidak kosong (jika tidak, backend menolak start), serta `ENCRYPTION_KEY` tepat 32 karakter (`openssl rand -hex 16`). Jika salah satu tidak valid, backend menolak start.
 - **Jangan ganti `ENCRYPTION_KEY`** setelah ada data, karena kredensial klien yang sudah tersimpan tidak akan bisa dibuka. Pengecualian: kredensial lama yang dibuat dengan kunci bawaan versi sebelumnya otomatis dienkripsi ulang dengan kunci dari `.env` saat backend start.
 - Folder `backend/uploads` di-mount ke container. Ikutkan dalam backup bersama database.

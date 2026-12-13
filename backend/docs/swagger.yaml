@@ -205,6 +205,14 @@ definitions:
     - password
     - role
     type: object
+  dto.TaskCommentRequest:
+    properties:
+      body:
+        maxLength: 2000
+        type: string
+    required:
+    - body
+    type: object
   dto.TaskRequest:
     properties:
       assignee_id:
@@ -226,6 +234,9 @@ definitions:
     properties:
       is_done:
         type: boolean
+      note:
+        maxLength: 2000
+        type: string
       status:
         type: string
     type: object
@@ -919,6 +930,44 @@ paths:
       summary: Update data peserta didik
       tags:
       - Mentorship
+  /api/notifications:
+    get:
+      description: 30 notifikasi terbaru milik pengguna yang login, beserta jumlah
+        yang belum dibaca.
+      produces:
+      - application/json
+      responses: {}
+      security:
+      - BearerAuth: []
+      summary: Notifikasi saya
+      tags:
+      - Notifications
+  /api/notifications/{id}/read:
+    patch:
+      parameters:
+      - description: ID Notifikasi
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses: {}
+      security:
+      - BearerAuth: []
+      summary: Tandai notifikasi dibaca
+      tags:
+      - Notifications
+  /api/notifications/read-all:
+    post:
+      produces:
+      - application/json
+      responses: {}
+      security:
+      - BearerAuth: []
+      summary: Tandai semua notifikasi dibaca
+      tags:
+      - Notifications
   /api/pricelists/:
     post:
       consumes:
@@ -1236,6 +1285,66 @@ paths:
       security:
       - BearerAuth: []
       summary: Edit tugas
+      tags:
+      - Tasks
+  /api/tasks/{id}/comments:
+    get:
+      parameters:
+      - description: ID Tugas
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses: {}
+      security:
+      - BearerAuth: []
+      summary: Komentar tugas
+      tags:
+      - Tasks
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID Tugas
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Isi komentar
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.TaskCommentRequest'
+      produces:
+      - application/json
+      responses: {}
+      security:
+      - BearerAuth: []
+      summary: Tulis komentar di tugas
+      tags:
+      - Tasks
+  /api/tasks/{id}/comments/{commentId}:
+    delete:
+      parameters:
+      - description: ID Tugas
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: ID Komentar
+        in: path
+        name: commentId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses: {}
+      security:
+      - BearerAuth: []
+      summary: Hapus komentar tugas
       tags:
       - Tasks
   /api/tasks/{id}/status:

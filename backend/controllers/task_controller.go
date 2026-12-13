@@ -143,6 +143,19 @@ func GetTasks(c *gin.Context) {
 		}
 	}
 
+	// Jumlah komentar per tugas, satu query
+	commentCounts := map[uint]int64{}
+	if len(tasks) > 0 {
+		var rows []struct {
+			TaskID uint
+			N      int64
+		}
+		config.DB.Model(&models.TaskComment{}).Select("task_id, COUNT(*) AS n").Group("task_id").Scan(&rows)
+		for _, r := range rows {
+			commentCounts[r.TaskID] = r.N
+		}
+	}
+
 	result := make([]gin.H, 0, len(tasks))
 	for _, t := range tasks {
 		p, ok := projects[t.ProjectID]
@@ -154,7 +167,7 @@ func GetTasks(c *gin.Context) {
 			"title": t.Title, "description": t.Description, "status": t.Status, "is_done": t.IsDone,
 			"assignee_id": t.AssigneeID, "assignee": memberSummary(t.Assignee),
 			"created_by_id": t.CreatedByID, "created_by": memberSummary(t.CreatedBy),
-			"due_date": t.DueDate, "completed_at": t.CompletedAt,
+			"due_date": t.DueDate, "completed_at": t.CompletedAt, "comment_count": commentCounts[t.ID],
 			"created_at": t.CreatedAt, "updated_at": t.UpdatedAt,
 		})
 	}
@@ -218,7 +231,10 @@ func CreateTask(c *gin.Context) {
 		return
 	}
 
-	utils.LogActivity(middleware.CurrentUserID(c), "Menambahkan tugas", task.Title)
+	uid := middleware.CurrentUserID(c)
+	utils.LogActivity(uid, "Menambahkan tugas", task.Title)
+	notifyTask(recipientsExcept(uid, task.AssigneeID), uid, models.NotifTaskAssigned,
+		memberName(uid)+" memberimu tugas baru", taskLine(task), task)
 
 	task, _ = loadTask(strconv.FormatUint(uint64(task.ID), 10))
 	c.JSON(http.StatusCreated, gin.H{"message": "Tugas berhasil ditambahkan", "data": task})
@@ -266,9 +282,19 @@ func UpdateTask(c *gin.Context) {
 		"assignee_id": req.AssigneeID,
 		"due_date":    dueDate,
 	}
-	if err := config.DB.Model(&task).Updates(updates).Error; err != nil {
+	previousAssignee := task.AssigneeID
+	// Model kosong (bukan &task): task sudah memuat relasi Assignee lama, dan GORM akan ikut
+	// menyimpannya sehingga assignee_id kembali ke orang lama. Update hanya kolom di peta ini.
+	if err := config.DB.Model(&models.Task{ID: task.ID}).Updates(updates).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui tugas"})
 		return
+	}
+
+	if req.AssigneeID != nil && (previousAssignee == nil || *previousAssignee != *req.AssigneeID) {
+		uid := middleware.CurrentUserID(c)
+		task.Title = strings.TrimSpace(req.Title)
+		notifyTask(recipientsExcept(uid, req.AssigneeID), uid, models.NotifTaskAssigned,
+			memberName(uid)+" memberimu tugas", taskLine(task), task)
 	}
 
 	task, _ = loadTask(c.Param("id"))
@@ -322,13 +348,22 @@ func UpdateTaskStatus(c *gin.Context) {
 		return
 	}
 
+	oldStatus := task.Status
 	task.SetStatus(newStatus)
 	if err := config.DB.Model(&task).Select("status", "is_done", "completed_at").Updates(&task).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengubah status tugas"})
 		return
 	}
 
-	utils.LogActivity(middleware.CurrentUserID(c), "Mengubah status tugas", task.Title+" menjadi "+taskStatusLabel[newStatus])
+	uid := middleware.CurrentUserID(c)
+	utils.LogActivity(uid, "Mengubah status tugas", task.Title+" menjadi "+taskStatusLabel[newStatus])
+
+	// Catatan (mis. alasan dikembalikan) disimpan sebagai komentar
+	note := strings.TrimSpace(req.Note)
+	if note != "" {
+		_, _ = saveTaskComment(task, uid, note, false)
+	}
+	notifyStatusChange(task, oldStatus, newStatus, uid, note)
 	c.JSON(http.StatusOK, gin.H{"message": "Status tugas diperbarui", "data": task})
 }
 
@@ -353,6 +388,32 @@ func DeleteTask(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus tugas"})
 		return
 	}
+	config.DB.Where("task_id = ?", task.ID).Delete(&models.Notification{})
 	utils.LogActivity(middleware.CurrentUserID(c), "Menghapus tugas", task.Title)
 	c.JSON(http.StatusOK, gin.H{"message": "Tugas berhasil dihapus"})
+}
+
+// notifyStatusChange memberi tahu pihak yang perlu bertindak setelah status tugas berubah.
+func notifyStatusChange(task models.Task, oldStatus, newStatus string, actorID uint, note string) {
+	actor := memberName(actorID)
+	line := taskLine(task)
+	withNote := func(text string) string {
+		if note == "" {
+			return text
+		}
+		return text + "\n\"" + note + "\""
+	}
+	switch {
+	case newStatus == models.TaskReview:
+		// Pemberi tugas perlu mengecek
+		notifyTask(recipientsExcept(actorID, task.CreatedByID), actorID, models.NotifTaskReview,
+			actor+" menandai tugas siap dicek", withNote(line), task)
+	case newStatus == models.TaskDone:
+		notifyTask(recipientsExcept(actorID, task.AssigneeID), actorID, models.NotifTaskDone,
+			actor+" mengonfirmasi tugasmu selesai", withNote(line), task)
+	case oldStatus == models.TaskReview || oldStatus == models.TaskDone:
+		// Dikembalikan dari "Perlu dicek"/"Selesai" ke pengerjaan
+		notifyTask(recipientsExcept(actorID, task.AssigneeID), actorID, models.NotifTaskReturned,
+			actor+" mengembalikan tugasmu untuk diperbaiki", withNote(line), task)
+	}
 }

@@ -20,7 +20,14 @@ type TaskRequest struct {
 
 // TaskStatusRequest: kirim "status" (todo|in_progress|review|done).
 // "is_done" tetap diterima untuk klien lama (true = done, false = todo).
+// "note" opsional: alasan/catatan (mis. kenapa dikembalikan), disimpan sebagai komentar tugas.
 type TaskStatusRequest struct {
 	Status string `json:"status"`
 	IsDone *bool  `json:"is_done"`
+	Note   string `json:"note" binding:"max=2000"`
+}
+
+// TaskCommentRequest dipakai saat menulis komentar di tugas.
+type TaskCommentRequest struct {
+	Body string `json:"body" binding:"required,max=2000"`
 }

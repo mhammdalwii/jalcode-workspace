@@ -38,6 +38,10 @@ Admin = Founder atau Admin. "Login" = semua user yang sudah login, dengan aturan
 |          | `PUT /api/projects/:id`, `POST /api/projects/:id/attachments`, `GET/POST /api/projects/:id/requirement`, `DELETE /api/attachments/:id` | Admin atau anggota proyek |
 |          | `POST /api/projects/`, `DELETE /api/projects/:id`                                                 | Admin                                    |
 | Tugas    | `GET /api/tasks/`, `POST /api/tasks/`, `PUT /api/tasks/:id`, `PATCH /api/tasks/:id/status`, `DELETE /api/tasks/:id` | Login; ubah/hapus oleh Admin atau pembuat; "Selesai" dikonfirmasi Admin atau pembuat |
+|          | `GET /api/tasks/:id/comments`                                                                     | Login                                    |
+|          | `POST /api/tasks/:id/comments`                                                                    | Admin, pemberi tugas, penanggung jawab, tim proyek |
+|          | `DELETE /api/tasks/:id/comments/:commentId`                                                       | Penulis komentar atau Admin              |
+| Notifikasi | `GET /api/notifications/`, `PATCH /api/notifications/:id/read`, `POST /api/notifications/read-all` | Login (hanya milik sendiri)            |
 | Tim      | `GET /api/teams/`                                                                                 | Login                                    |
 |          | `POST`, `PUT /:id`, `DELETE /:id`, `PUT /:id/reset-password`                                       | Admin                                    |
 | Klien    | `GET /api/clients/`                                                                               | Login                                    |
@@ -63,6 +67,8 @@ Detail request dan response ada di Swagger.
 
 - **Migrasi** berjalan otomatis saat start (`AutoMigrate` di `main.go`). Perubahan data yang perlu SQL manual ditaruh tepat setelahnya dan harus aman dijalankan berulang kali.
 - **Cache dashboard** disimpan di Redis dengan key `dashboard_utama_data`. Cache dihapus otomatis oleh hook `AfterSave`/`AfterDelete` di model. Model baru yang tampil di dashboard perlu hook yang sama.
+- **Notifikasi** dibuat lewat `notifyTask` (`controllers/notification_controller.go`); pelaku tidak pernah diberi notifikasi atas aksinya sendiri. Pengingat tenggat berjalan tiap jam di background (`StartTaskReminders`) dan memakai zona waktu dari env `TZ`.
+- **Update dengan relasi ter-preload**: jangan `DB.Model(&obj).Updates(...)` jika `obj` memuat relasi belongs-to (mis. `Assignee`), karena GORM ikut menyimpan relasi lama dan menimpa foreign key. Pakai `DB.Model(&models.X{ID: obj.ID})`.
 - **ID dari URL** harus di-parse ke angka (`strconv.ParseUint`) sebelum dipakai di query GORM.
 - **Swagger**: setelah mengubah anotasi, jalankan `swag init` lalu commit folder `docs/`.
 - Sebelum commit: `gofmt -l .` harus kosong, lalu `go vet ./...` dan `go test ./...`.
