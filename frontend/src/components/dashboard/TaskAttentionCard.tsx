@@ -10,9 +10,9 @@ interface TaskAttentionCardProps {
   currentUserId: number | null;
   /** Konfirmasi tugas "Perlu dicek" menjadi Selesai. */
   onConfirm: (task: Task) => void;
-  /** Kembalikan tugas "Perlu dicek" ke Dikerjakan (masih perlu revisi). */
+  /** Kembalikan tugas "Perlu dicek" untuk diperbaiki (membuka detail tugas agar alasannya bisa ditulis). */
   onReturn: (task: Task) => void;
-  /** Buka tugas (panel detail proyeknya). */
+  /** Buka detail tugas. */
   onOpen: (task: Task) => void;
   onViewAll: () => void;
 }

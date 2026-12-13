@@ -5,7 +5,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "rea
 import { useRouter, useParams } from "next/navigation";
 import Cookies from "js-cookie";
 import toast, { Toaster } from "react-hot-toast";
-import { Briefcase, Building2, CalendarRange, ClipboardCheck, GraduationCap, History, KanbanSquare, LayoutList, Lightbulb, ListChecks, Lock, Menu, Monitor, Moon, Sun, Plus, Receipt, RefreshCw, Search, UserPlus, Users, WifiOff } from "lucide-react";
+import { BarChart3, Briefcase, Building2, CalendarRange, ClipboardCheck, GraduationCap, History, KanbanSquare, LayoutList, Lightbulb, ListChecks, Lock, Menu, Monitor, Moon, Sun, Plus, Receipt, RefreshCw, Search, UserPlus, Users, WifiOff } from "lucide-react";
 import dynamic from "next/dynamic";
 import useSWR from "swr";
 
@@ -89,6 +89,9 @@ const MeetingTable = dynamic(() => import("@/components/tables/MeetingTable"), {
 const TaskBoard = dynamic(() => import("@/components/tables/TaskBoard"), { loading: FeatureLoading });
 const TaskAttentionCard = dynamic(() => import("@/components/dashboard/TaskAttentionCard"));
 const TaskModal = dynamic(() => import("@/components/ui/TaskModal"), { ssr: false });
+const TaskDetailDrawer = dynamic(() => import("@/components/ui/TaskDetailDrawer"), { ssr: false });
+const TaskRecap = dynamic(() => import("@/components/dashboard/TaskRecap"), { loading: FeatureLoading });
+const NotificationBell = dynamic(() => import("@/components/ui/NotificationBell"), { ssr: false });
 const DashboardOverview = dynamic(() => import("@/components/dashboard/DashboardOverview"), { loading: FeatureLoading });
 const SettingsView = dynamic(() => import("@/components/dashboard/SettingsView"), { loading: FeatureLoading });
 const ProjectModal = dynamic(() => import("@/components/ui/ProjectModal"), { ssr: false });
@@ -301,11 +304,14 @@ export default function DashboardPage() {
   });
   const tasks: Task[] = tasksRes?.data || EMPTY_ARRAY;
   const [taskModal, setTaskModal] = useState<{ open: boolean; task: Task | null }>({ open: false, task: null });
+  // Detail tugas (status + komentar). startReturn: langsung buka form "kembalikan dengan alasan".
+  const [openTask, setOpenTask] = useState<{ id: number; startReturn?: boolean } | null>(null);
+  const [taskView, setTaskView] = useState<"list" | "recap">("list");
 
-  const changeTaskStatus = async (task: Task, status: TaskStatus) => {
+  const changeTaskStatus = async (task: Task, status: TaskStatus, note?: string) => {
     void mutateTasks((current: any) => (current ? { ...current, data: (current.data || []).map((t: Task) => (t.id === task.id ? { ...t, status, is_done: status === "done" } : t)) } : current), { revalidate: false });
     try {
-      const res = await fetchWithAuth(`${API}/api/tasks/${task.id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+      const res = await fetchWithAuth(`${API}/api/tasks/${task.id}/status`, { method: "PATCH", body: JSON.stringify(note ? { status, note } : { status }) });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Gagal mengubah status tugas");
@@ -335,6 +341,20 @@ export default function DashboardPage() {
       void mutateTasks();
     }
   };
+
+  const openTaskData = openTask ? tasks.find((t) => t.id === openTask.id) ?? null : null;
+  // Dari notifikasi: tugasnya bisa jadi baru dibuat dan belum ada di daftar lokal → muat ulang dulu
+  const openTaskFromNotification = async (id: number) => {
+    if (!tasks.some((t) => t.id === id)) await mutateTasks();
+    setOpenTask({ id });
+  };
+  // Tugas dari notifikasi bisa saja sudah dihapus
+  useEffect(() => {
+    if (openTask && tasksRes && !openTaskData) {
+      toast.error("Tugas tidak ditemukan. Mungkin sudah dihapus.");
+      setOpenTask(null);
+    }
+  }, [openTask, tasksRes, openTaskData]);
 
   const { data: activitiesRes } = useSWR(isActivityPanelOpen ? `${API}/api/activities/` : null, fetcher, {
     revalidateOnFocus: false,
@@ -608,11 +628,8 @@ export default function DashboardPage() {
                 isAdmin={isAdmin}
                 currentUserId={currentUserId}
                 onConfirm={(task) => changeTaskStatus(task, "done")}
-                onReturn={(task) => changeTaskStatus(task, "in_progress")}
-                onOpen={(task) => {
-                  const p = projects.find((item) => item.id === task.project_id);
-                  if (p) openProjectDetail(p);
-                }}
+                onReturn={(task) => setOpenTask({ id: task.id, startReturn: true })}
+                onOpen={(task) => setOpenTask({ id: task.id })}
                 onViewAll={() => handleTabChange("tasks")}
               />
             )}
@@ -904,10 +921,33 @@ export default function DashboardPage() {
         const taskProjects = isAdmin ? projects : projects.filter((p) => p.team_members?.some((m) => m.id === currentUserId));
         return (
           <WorkspaceCard>
-            <SectionHeader title="Tugas Tim" count={tasks.length} countLabel="tugas" buttonText="Tugas baru" isAdmin={taskProjects.length > 0} onAdd={() => setTaskModal({ open: true, task: null })} />
-            {searchBar}
+            <SectionHeader title="Tugas Tim" count={tasks.length} countLabel="tugas" buttonText="Tugas baru" isAdmin={taskProjects.length > 0} onAdd={() => setTaskModal({ open: true, task: null })}>
+              {isAdmin && (
+                <div className="flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Tampilan tugas">
+                  {(
+                    [
+                      { mode: "list", icon: LayoutList, label: "Daftar" },
+                      { mode: "recap", icon: BarChart3, label: "Rekap tim" },
+                    ] as const
+                  ).map(({ mode, icon: Icon, label }) => (
+                    <button
+                      key={mode}
+                      onClick={() => setTaskView(mode)}
+                      aria-pressed={taskView === mode}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition ${taskView === mode ? "bg-surface text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                    >
+                      <Icon size={15} />
+                      <span className="hidden sm:inline">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </SectionHeader>
+            {!(isAdmin && taskView === "recap") && searchBar}
             {role === null || (!tasksRes && !tasksError) ? (
               <FeatureLoading />
+            ) : isAdmin && taskView === "recap" ? (
+              <TaskRecap tasks={tasks} teams={teams} currentUserId={currentUserId} />
             ) : (
               <TaskBoard
                 tasks={tasks}
@@ -923,6 +963,7 @@ export default function DashboardPage() {
                   const p = projects.find((item) => item.id === projectId);
                   if (p) openProjectDetail(p);
                 }}
+                onOpenTask={(task) => setOpenTask({ id: task.id })}
               />
             )}
           </WorkspaceCard>
@@ -1014,9 +1055,12 @@ export default function DashboardPage() {
           <BrandMark className="h-7 w-7 rounded-lg p-0.5" />
           <span className="text-sm font-semibold text-slate-900">{current.label}</span>
         </div>
-        <button onClick={() => setIsPaletteOpen(true)} aria-label="Cari atau jalankan perintah" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100">
-          <Search size={20} />
-        </button>
+        <div className="flex items-center">
+          {role !== null && <NotificationBell className="md:hidden" onOpenTask={openTaskFromNotification} onNewNotifications={() => void mutateTasks()} />}
+          <button onClick={() => setIsPaletteOpen(true)} aria-label="Cari atau jalankan perintah" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100">
+            <Search size={20} />
+          </button>
+        </div>
       </header>
 
       <Sidebar
@@ -1073,6 +1117,7 @@ export default function DashboardPage() {
                 </>
               )}
               {isAdmin && <QuickAction icon={History} label="Riwayat Tim" onClick={() => setIsActivityPanelOpen(true)} />}
+              {role !== null && <NotificationBell className="hidden md:block" onOpenTask={openTaskFromNotification} onNewNotifications={() => void mutateTasks()} />}
               <button
                 onClick={() => setIsPaletteOpen(true)}
                 className="hidden h-9 items-center gap-2 rounded-lg border border-slate-200 bg-surface pl-3 pr-1.5 text-sm text-slate-400 shadow-sm transition hover:border-slate-300 hover:text-slate-600 md:inline-flex"
@@ -1107,6 +1152,27 @@ export default function DashboardPage() {
 
       {/* MODAL & PANEL */}
       {isDetailPanelOpen && <ProjectDetailPanel isOpen onClose={() => setIsDetailPanelOpen(false)} project={projects.find((p) => p.id === selectedProject?.id) || null} onRefresh={mutateDashboard} isAdmin={isAdmin} currentUserId={currentUserId} teams={teams} />}
+      {openTaskData && (
+        <TaskDetailDrawer
+          key={`${openTaskData.id}-${openTask?.startReturn ? "return" : "view"}`}
+          task={openTaskData}
+          onClose={() => setOpenTask(null)}
+          isAdmin={isAdmin}
+          currentUserId={currentUserId}
+          isProjectMember={!!projects.find((p) => p.id === openTaskData.project_id)?.team_members?.some((m) => m.id === currentUserId)}
+          startReturn={openTask?.startReturn}
+          onChangeStatus={changeTaskStatus}
+          onEdit={(task) => setTaskModal({ open: true, task })}
+          onOpenProject={(projectId) => {
+            const p = projects.find((item) => item.id === projectId);
+            if (p) {
+              setOpenTask(null);
+              openProjectDetail(p);
+            }
+          }}
+          onCommentsChanged={() => void mutateTasks()}
+        />
+      )}
       {taskModal.open && (
         <TaskModal
           isOpen

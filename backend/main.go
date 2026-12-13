@@ -68,6 +68,8 @@ func main() {
 		&models.RequirementFeature{},
 		&models.MeetingNote{},
 		&models.MeetingActionItem{},
+		&models.TaskComment{},
+		&models.Notification{},
 	)
 
 	if errMigrate != nil {
@@ -148,6 +150,10 @@ func main() {
 	routes.SetupPricelistRoutes(r)
 	routes.SetupCategoryRoutes(r)
 	routes.SetupMeetingRoutes(r)
+	routes.SetupNotificationRoutes(r)
+
+	// Pengingat tenggat tugas (notifikasi "tenggat besok" & "terlambat")
+	controllers.StartTaskReminders()
 
 	// r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	r.GET("/api/docs/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))

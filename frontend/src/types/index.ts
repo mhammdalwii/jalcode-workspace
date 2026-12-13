@@ -68,8 +68,33 @@ export interface Task {
   created_by?: TaskPerson | null;
   due_date?: string | null;
   completed_at?: string | null;
+  /** Hanya ada di daftar lintas proyek (GET /api/tasks). */
+  comment_count?: number;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface TaskComment {
+  id: number;
+  task_id: number;
+  author_id?: number | null;
+  author?: TaskPerson | null;
+  body: string;
+  created_at: string;
+}
+
+export type NotificationType = "task_assigned" | "task_review" | "task_done" | "task_returned" | "task_comment" | "task_due_soon" | "task_overdue";
+
+export interface AppNotification {
+  id: number;
+  type: NotificationType;
+  title: string;
+  body: string;
+  task_id?: number | null;
+  project_id?: number | null;
+  actor?: { id: number; name: string } | null;
+  read_at?: string | null;
+  created_at: string;
 }
 
 export interface Attachment {

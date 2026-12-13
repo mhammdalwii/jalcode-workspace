@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, CalendarClock, ListChecks, Pencil, Trash2, UserRound } from "lucide-react";
+import { AlertTriangle, CalendarClock, ListChecks, MessageSquare, Pencil, Trash2, UserRound } from "lucide-react";
 import { Avatar, EmptyState, IconButton, cn, formatDate, selectClass, table } from "@/components/ui/kit";
 import Pagination from "@/components/ui/Pagination";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -23,6 +23,8 @@ interface TaskBoardProps {
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
   onOpenProject: (projectId: number) => void;
+  /** Buka detail tugas (status, komentar). */
+  onOpenTask: (task: Task) => void;
 }
 
 const SCOPES: { id: Scope; label: string }[] = [
@@ -32,7 +34,7 @@ const SCOPES: { id: Scope; label: string }[] = [
 ];
 
 /** Pantau tugas lintas proyek: siapa mengerjakan apa, statusnya, dan yang terlambat. */
-export default function TaskBoard({ tasks, projects, teams, isAdmin, currentUserId, search, onChangeStatus, onEdit, onDelete, onOpenProject }: TaskBoardProps) {
+export default function TaskBoard({ tasks, projects, teams, isAdmin, currentUserId, search, onChangeStatus, onEdit, onDelete, onOpenProject, onOpenTask }: TaskBoardProps) {
   // Admin/Founder biasanya memantau tugas yang ia berikan; anggota melihat tugasnya sendiri
   const [scope, setScope] = useState<Scope>(isAdmin ? "given" : "mine");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -167,7 +169,9 @@ export default function TaskBoard({ tasks, projects, teams, isAdmin, currentUser
                 return (
                   <tr key={task.id} className={cn(table.tr, needsMyReview && "bg-amber-50/40")}>
                     <td className={table.td}>
-                      <p className={cn("font-medium", status === "done" ? "text-slate-400 line-through" : "text-slate-900")}>{task.title}</p>
+                      <button onClick={() => onOpenTask(task)} className={cn("block max-w-full text-left font-medium hover:text-primary hover:underline", status === "done" ? "text-slate-400 line-through" : "text-slate-900")}>
+                        {task.title}
+                      </button>
                       <button onClick={() => onOpenProject(task.project_id)} className="mt-0.5 block max-w-full truncate text-left text-xs text-slate-500 hover:text-primary hover:underline">
                         {task.project?.title ?? "Proyek"}
                       </button>
@@ -201,15 +205,22 @@ export default function TaskBoard({ tasks, projects, teams, isAdmin, currentUser
                     <td data-label="Status" className={table.td}>
                       <TaskStatusSelect id={`board-task-${task.id}`} value={status} taskTitle={task.title} canUpdate={perms.canUpdateStatus} canConfirm={perms.canConfirm} onChange={(next) => onChangeStatus(task, next)} />
                     </td>
-                    <td className={cn(table.td, table.actionsCell, !perms.canManage && "max-sm:hidden")}>
+                    <td className={cn(table.td, table.actionsCell)}>
                       <div className={table.actions}>
-                        {perms.canManage ? (
+                        <button
+                          onClick={() => onOpenTask(task)}
+                          aria-label={task.comment_count ? `Komentar (${task.comment_count})` : "Komentar"}
+                          title="Detail & komentar"
+                          className={cn("inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition hover:bg-slate-100", task.comment_count ? "text-slate-600" : "text-slate-400")}
+                        >
+                          <MessageSquare size={15} />
+                          {task.comment_count ? <span className="tabular-nums">{task.comment_count}</span> : null}
+                        </button>
+                        {perms.canManage && (
                           <>
                             <IconButton icon={Pencil} label="Edit tugas" tone="primary" onClick={() => onEdit(task)} />
                             <IconButton icon={Trash2} label="Hapus tugas" tone="danger" onClick={() => setTaskToDelete(task)} />
                           </>
-                        ) : (
-                          <span className="text-xs text-slate-300">—</span>
                         )}
                       </div>
                     </td>

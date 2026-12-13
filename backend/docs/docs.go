@@ -1062,6 +1062,67 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/notifications": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "30 notifikasi terbaru milik pengguna yang login, beserta jumlah yang belum dibaca.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Notifikasi saya",
+                "responses": {}
+            }
+        },
+        "/api/notifications/read-all": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Tandai semua notifikasi dibaca",
+                "responses": {}
+            }
+        },
+        "/api/notifications/{id}/read": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Tandai notifikasi dibaca",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID Notifikasi",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {}
+            }
+        },
         "/api/pricelists/": {
             "post": {
                 "security": [
@@ -1546,6 +1607,101 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "ID Tugas",
                         "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {}
+            }
+        },
+        "/api/tasks/{id}/comments": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Komentar tugas",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID Tugas",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {}
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Tulis komentar di tugas",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID Tugas",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Isi komentar",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.TaskCommentRequest"
+                        }
+                    }
+                ],
+                "responses": {}
+            }
+        },
+        "/api/tasks/{id}/comments/{commentId}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Hapus komentar tugas",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID Tugas",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "ID Komentar",
+                        "name": "commentId",
                         "in": "path",
                         "required": true
                     }
@@ -2057,6 +2213,18 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.TaskCommentRequest": {
+            "type": "object",
+            "required": [
+                "body"
+            ],
+            "properties": {
+                "body": {
+                    "type": "string",
+                    "maxLength": 2000
+                }
+            }
+        },
         "dto.TaskRequest": {
             "type": "object",
             "required": [
@@ -2087,6 +2255,10 @@ const docTemplate = `{
             "properties": {
                 "is_done": {
                     "type": "boolean"
+                },
+                "note": {
+                    "type": "string",
+                    "maxLength": 2000
                 },
                 "status": {
                     "type": "string"
