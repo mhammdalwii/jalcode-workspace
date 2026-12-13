@@ -18,7 +18,7 @@ Versi saat ini: **v2** (tag `v2.0.0`).
 - **Tugas Tim**: penanggung jawab, tenggat, status `Belum → Dikerjakan → Perlu dicek → Selesai`. Status "Selesai" dikonfirmasi oleh pemberi tugas atau Admin. Setiap tugas punya panel detail dengan **komentar**; tugas yang dikembalikan bisa disertai alasan.
 - **Notifikasi** (ikon lonceng): tugas baru, siap dicek, diterima, dikembalikan, komentar baru, tenggat besok, dan terlambat. Diperbarui otomatis tiap menit.
 - **Rekap tim** (Admin, di menu Tugas Tim): per anggota — tugas aktif, perlu dicek, selesai, persentase tepat waktu, dan yang terlambat.
-- **Konten**: tabel dan papan kanban (Ide → Disetujui → dst).
+- **Kalender konten**: tampilan kalender bulanan (seret untuk menggeser jadwal tayang), papan per tahap, dan daftar. Alur: Ide → (Founder setuju) Produksi ⇄ Review → Terjadwal → Published; ide yang ditolak bisa diperbaiki lalu diajukan ulang. Setiap konten punya brief, link desain, caption siap salin, format, dan PIC. Pihak terkait diberi notifikasi di setiap tahap.
 - **Klien & kredensial** (kredensial terenkripsi), **Rapat** beserta action item, **Mentee**, **Pricelist**, **Invoice** dan bagi hasil.
 - Command palette (`Ctrl+K`), dark mode, tampilan kartu di HP.
 
@@ -28,7 +28,7 @@ Versi saat ini: **v2** (tag `v2.0.0`).
 | ----------- | ------------------------------------------------------------------------------------------------------- |
 | **Founder** | Semua akses. Khusus Founder: hapus proyek/klien/invoice/anggota, simpan bagi hasil (profit sharing), ubah profil agensi, kelola akun Admin & Founder serta memberi role Admin/Founder, menyetujui ide konten. |
 | **Admin**   | Operasional penuh: kelola proyek, tugas, konten, klien, kredensial, rapat, mentee, pricelist, invoice, riwayat aktivitas, dan akun anggota biasa. Bagi hasil & profil agensi hanya bisa dilihat. Boleh mengedit akunnya sendiri, tapi tidak mengubah role-nya. |
-| **Member**  | Lihat semua proyek dan pricelist. Ubah status, tugas, lampiran, dan requirement hanya di proyek tempat ia ditugaskan. Konten: buat ide dan edit miliknya sendiri. Rapat: centang action item miliknya. Mentee: hanya bimbingannya. Tidak ada akses keuangan. |
+| **Member**  | Lihat semua proyek dan pricelist. Ubah status, tugas, lampiran, dan requirement hanya di proyek tempat ia ditugaskan. Konten: ajukan ide, edit konten miliknya (pembuat/PIC), ajukan review, dan ajukan ulang ide yang ditolak. Rapat: centang action item miliknya. Mentee: hanya bimbingannya. Tidak ada akses keuangan. |
 
 Keamanan tambahan:
 

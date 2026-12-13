@@ -2,10 +2,10 @@
 "use client";
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import Cookies from "js-cookie";
 import toast, { Toaster } from "react-hot-toast";
-import { BarChart3, Briefcase, Building2, CalendarRange, ClipboardCheck, GraduationCap, History, KanbanSquare, LayoutList, Lightbulb, ListChecks, Lock, Menu, Monitor, Moon, Sun, Plus, Receipt, RefreshCw, Search, UserPlus, Users, WifiOff } from "lucide-react";
+import { BarChart3, Briefcase, Building2, CalendarDays, CalendarRange, ClipboardCheck, GraduationCap, History, KanbanSquare, LayoutList, Lightbulb, ListChecks, Lock, Menu, Monitor, Moon, Sun, Plus, Receipt, RefreshCw, Search, UserPlus, Users, WifiOff } from "lucide-react";
 import dynamic from "next/dynamic";
 import useSWR from "swr";
 
@@ -14,7 +14,8 @@ import { TASK_STATUS_BY_ID, taskStatus, tasksKey } from "@/utils/tasks";
 import { EmptyState } from "@/components/ui/kit";
 import { getCurrentUserId, isAdminOrFounder } from "@/utils/auth";
 import { setThemePreference } from "@/utils/theme";
-import { fetchWithAuth } from "@/utils/fetchApi";
+import { fetchWithAuth, logout } from "@/utils/fetchApi";
+import { contentPermissions, dateKey, isContentOverdue, todayKey, type ContentViewer } from "@/utils/contentAccess";
 
 import Sidebar from "@/components/ui/Sidebar";
 import BrandMark from "@/components/ui/BrandMark";
@@ -85,6 +86,8 @@ const InvoiceTable = dynamic(() => import("@/components/tables/InvoiceTable"), {
 const PricelistTable = dynamic(() => import("@/components/tables/PricelistTable"), { loading: FeatureLoading });
 const ContentListTable = dynamic(() => import("@/components/tables/ContentListTable"), { loading: FeatureLoading });
 const ContentKanban = dynamic(() => import("@/components/tables/ContentKanban"), { loading: FeatureLoading });
+const ContentCalendar = dynamic(() => import("@/components/content/ContentCalendar"), { loading: FeatureLoading });
+const ContentDetailDrawer = dynamic(() => import("@/components/content/ContentDetailDrawer"), { ssr: false });
 const MeetingTable = dynamic(() => import("@/components/tables/MeetingTable"), { loading: FeatureLoading });
 const TaskBoard = dynamic(() => import("@/components/tables/TaskBoard"), { loading: FeatureLoading });
 const TaskAttentionCard = dynamic(() => import("@/components/dashboard/TaskAttentionCard"));
@@ -121,9 +124,17 @@ const fetcher = async (url: string) => {
 };
 
 const SIDEBAR_KEY = "jalcode:sidebar-collapsed";
+const CONTENT_STATUS_TOAST: Record<string, string> = {
+  Ide: "Ide diajukan ulang ke Founder",
+  Drafting: "Konten masuk tahap produksi",
+  Review: "Konten diajukan untuk review",
+  Terjadwal: "Konten dijadwalkan",
+  Publish: "Konten ditandai sudah tayang",
+  Ditolak: "Ide ditolak, pembuatnya sudah diberi tahu",
+};
 const PAGE_SIZE = 15;
 const VIEW_KEY = "jalcode:view";
-type ViewMode = "list" | "kanban";
+type ViewMode = "list" | "kanban" | "calendar";
 
 function greeting() {
   const hour = new Date().getHours();
@@ -139,7 +150,6 @@ function WorkspaceCard({ children }: { children: React.ReactNode }) {
 }
 
 export default function DashboardPage() {
-  const router = useRouter();
   const params = useParams();
   const slug = params?.slug?.[0];
 
@@ -175,7 +185,7 @@ export default function DashboardPage() {
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   // Tampilan papan/daftar per modul, diingat di browser
   const [projectView, setProjectView] = useState<ViewMode>("kanban");
-  const [contentView, setContentView] = useState<ViewMode>("list");
+  const [contentView, setContentView] = useState<ViewMode>("calendar");
   const [isFeeModalOpen, setIsFeeModalOpen] = useState(false);
   const [selectedInvoiceForFee, setSelectedInvoiceForFee] = useState<Invoice | null>(null);
 
@@ -277,6 +287,8 @@ export default function DashboardPage() {
   const [editingMentee, setEditingMentee] = useState<Mentee | null>(null);
   const [isContentModalOpen, setIsContentModalOpen] = useState(false);
   const [editingContent, setEditingContent] = useState<ContentPlan | null>(null);
+  const [contentDraftDate, setContentDraftDate] = useState<string | undefined>(undefined);
+  const [openContentId, setOpenContentId] = useState<number | null>(null);
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
@@ -372,7 +384,7 @@ export default function DashboardPage() {
     const savedProjectView = localStorage.getItem(`${VIEW_KEY}:projects`);
     const savedContentView = localStorage.getItem(`${VIEW_KEY}:contents`);
     if (savedProjectView === "list" || savedProjectView === "kanban") setProjectView(savedProjectView);
-    if (savedContentView === "list" || savedContentView === "kanban") setContentView(savedContentView);
+    if (savedContentView === "list" || savedContentView === "kanban" || savedContentView === "calendar") setContentView(savedContentView);
   }, []);
 
   const changeView = (module: "projects" | "contents", mode: ViewMode) => {
@@ -437,7 +449,42 @@ export default function DashboardPage() {
   const filteredTeams = useMemo(() => teams.filter((t) => (t.name.toLowerCase().includes(query) || t.email.toLowerCase().includes(query)) && (filterRole === "All" || t.role === filterRole)), [teams, query, filterRole]);
   const filteredClients = useMemo(() => clients.filter((c) => c.company.toLowerCase().includes(query) || c.name.toLowerCase().includes(query)), [clients, query]);
   const filteredMentees = useMemo(() => mentees.filter((m) => (m.name.toLowerCase().includes(query) || (m.mentor?.name || "").toLowerCase().includes(query)) && (filterStatus === "All" || m.status === filterStatus)), [mentees, query, filterStatus]);
-  const filteredContents = useMemo(() => contents.filter((c) => c.title.toLowerCase().includes(query) || (c.pics && c.pics.some((p) => p.name.toLowerCase().includes(query)))), [contents, query]);
+  const contentViewer = useMemo<ContentViewer>(() => ({ isAdmin, isFounder, currentUserId }), [isAdmin, isFounder, currentUserId]);
+  const filteredContents = useMemo(() => {
+    const today = todayKey();
+    const matches = contents.filter((c) => {
+      const text = [c.title, c.format, c.pillar, ...(c.platform ?? []), ...(c.pics ?? []).map((p) => p.name)].join(" ").toLowerCase();
+      if (!text.includes(query)) return false;
+      switch (filterStatus) {
+        case "Perlu tindakan": {
+          const p = contentPermissions(c, contentViewer);
+          return p.canDecideIdea || p.canSubmitReview || (p.canResubmit && p.isOwner) || (isAdmin && c.status === "Review");
+        }
+        case "Konten saya":
+          return contentPermissions(c, contentViewer).isOwner;
+        case "Lewat jadwal":
+          return isContentOverdue(c);
+        default:
+          return true;
+      }
+    });
+    // Urutan agenda: jadwal terdekat dulu, lalu yang belum dijadwalkan, lalu yang sudah lewat
+    const rank = (c: ContentPlan) => {
+      const key = dateKey(c.publish_date);
+      return !key ? 1 : key >= today ? 0 : 2;
+    };
+    return matches.sort((a, b) => {
+      const ra = rank(a);
+      const rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      const ka = dateKey(a.publish_date);
+      const kb = dateKey(b.publish_date);
+      if (ra === 0) return ka.localeCompare(kb);
+      if (ra === 2) return kb.localeCompare(ka);
+      return b.created_at.localeCompare(a.created_at);
+    });
+  }, [contents, query, filterStatus, contentViewer, isAdmin]);
+  const openContent = openContentId === null ? null : (contents.find((c) => c.id === openContentId) ?? null);
   const filteredInvoices = useMemo(() => invoices.filter((i) => i.invoice_number.toLowerCase().includes(query) || (i.client_name || i.project_title || "").toLowerCase().includes(query) || (i.project_title || "").toLowerCase().includes(query)), [invoices, query]);
   const filteredPricelists = useMemo(() => pricelists.filter((p) => p.service_name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query)), [pricelists, query]);
   const filteredMeetings = useMemo(() => meetings.filter((m) => m.title.toLowerCase().includes(query) || (m.notes || "").toLowerCase().includes(query)), [meetings, query]);
@@ -447,7 +494,8 @@ export default function DashboardPage() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const overdueInvoices = invoices.filter((i) => i.status === "Overdue" || (i.status === "Unpaid" && i.due_date && new Date(i.due_date) < today)).length;
-    const ideasAwaitingApproval = contents.filter((c) => c.status === "Ide").length;
+    // Konten yang menunggu keputusan: ide untuk Founder, review untuk Admin & Founder
+    const contentsToDecide = contents.filter((c) => (isFounder && c.status === "Ide") || (isAdmin && c.status === "Review")).length;
     // Admin/pemberi tugas: tugas yang menunggu konfirmasinya; anggota: tugas aktif miliknya
     const tasksToReview = tasks.filter((t) => t.status === "review" && (t.created_by_id === currentUserId || (isAdmin && t.created_by_id == null))).length;
     const myOpenTasks = tasks.filter((t) => t.assignee_id === currentUserId && t.status !== "done" && t.status !== "review").length;
@@ -455,7 +503,7 @@ export default function DashboardPage() {
     return {
       tasks: taskBadge,
       ...(isAdmin ? { invoices: { count: overdueInvoices, label: "tagihan jatuh tempo" } } : {}),
-      ...(isFounder ? { contents: { count: ideasAwaitingApproval, label: "ide menunggu persetujuan" } } : {}),
+      ...(isAdmin ? { contents: { count: contentsToDecide, label: "konten menunggu keputusan" } } : {}),
     };
   }, [invoices, contents, tasks, currentUserId, isAdmin, isFounder]);
 
@@ -495,15 +543,77 @@ export default function DashboardPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error("Gagal mengubah status");
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Gagal memindahkan tahap konten");
+      }
 
-      toast.success(`Status dipindah ke ${newStatus}`);
-    } catch {
+      toast.success(CONTENT_STATUS_TOAST[newStatus] ?? `Konten dipindah ke ${newStatus}`);
+    } catch (err) {
       void mutateDashboard(previous, { revalidate: false });
-      toast.error("Terjadi kesalahan saat memindah status");
+      toast.error(err instanceof Error ? err.message : "Gagal memindahkan tahap konten");
     } finally {
       void mutateDashboard();
     }
+  };
+
+  // Geser jadwal tayang dari kalender (drag & drop): kirim ulang data konten dengan tanggal baru
+  const rescheduleContent = async (c: ContentPlan, publishDate: string) => {
+    const start = dateKey(c.start_date);
+    const payload = {
+      title: c.title,
+      platform: c.platform ?? [],
+      status: c.status,
+      pillar: c.pillar || "Edukasi",
+      format: c.format ?? "",
+      priority: c.priority || "Sedang",
+      asset_url: c.asset_url ?? "",
+      caption: c.caption ?? "",
+      // Tanggal mulai yang jadi melewati jadwal baru dikosongkan agar tetap valid
+      start_date: start && start <= publishDate ? start : "",
+      publish_date: publishDate,
+      pic_ids: (c.pics ?? []).map((p) => p.id),
+      notes: c.notes ?? "",
+    };
+    const previous = dashboardRes;
+    void mutateDashboard(
+      (current: any) =>
+        current?.data ? { ...current, data: { ...current.data, contents: current.data.contents.map((x: ContentPlan) => (x.id === c.id ? { ...x, publish_date: `${publishDate}T00:00:00Z` } : x)) } } : current,
+      { revalidate: false },
+    );
+    try {
+      const res = await fetchWithAuth(`${API}/api/contents/${c.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Gagal memindahkan jadwal");
+      }
+      toast.success(`Jadwal tayang dipindah ke ${new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long" }).format(new Date(`${publishDate}T00:00:00`))}`);
+    } catch (err) {
+      void mutateDashboard(previous, { revalidate: false });
+      toast.error(err instanceof Error ? err.message : "Gagal memindahkan jadwal");
+    } finally {
+      void mutateDashboard();
+    }
+  };
+
+  const openContentForm = (content: ContentPlan | null, publishDate?: string) => {
+    setOpenContentId(null);
+    setEditingContent(content);
+    setContentDraftDate(publishDate);
+    setIsContentModalOpen(true);
+  };
+
+  // Konten dari notifikasi: buka modul Kalender Konten lalu tampilkan detailnya
+  const openContentFromNotification = async (id: number) => {
+    if (activeTab !== "contents") handleTabChange("contents");
+    if (!contents.some((c) => c.id === id)) {
+      const fresh = await mutateDashboard();
+      if (!fresh?.data?.contents?.some((c: ContentPlan) => c.id === id)) {
+        toast.error("Konten tidak ditemukan. Mungkin sudah dihapus.");
+        return;
+      }
+    }
+    setOpenContentId(id);
   };
 
   // Pindah halaman tabel lalu gulir ke atas agar baris pertama langsung terlihat
@@ -815,48 +925,25 @@ export default function DashboardPage() {
       case "contents":
         return (
           <WorkspaceCard>
-            <SectionHeader
-              title="Kalender Pemasaran & SEO"
-              count={filteredContents.length}
-              countLabel="konten"
-              buttonText="Tambah Ide"
-              isAdmin={true}
-              onAdd={() => {
-                setEditingContent(null);
-                setIsContentModalOpen(true);
-              }}
-            >
-              <ViewToggle value={contentView} onChange={(mode) => changeView("contents", mode)} />
+            <SectionHeader title="Kalender Konten" count={filteredContents.length} countLabel="konten" buttonText="Ajukan Ide" isAdmin={true} onAdd={() => openContentForm(null)}>
+              <ViewToggle value={contentView} onChange={(mode) => changeView("contents", mode)} withCalendar />
             </SectionHeader>
             {searchBar}
-            {contentView === "kanban" ? (
+            {contentView === "calendar" ? (
+              <ContentCalendar contents={filteredContents} viewer={contentViewer} onOpen={(c) => setOpenContentId(c.id)} onCreate={(date) => openContentForm(null, date)} onReschedule={rescheduleContent} />
+            ) : contentView === "kanban" ? (
               <div className="bg-slate-50/50">
-                <ContentKanban
-                  contents={filteredContents}
-                  isAdmin={isAdmin}
-                  isFounder={isFounder}
-                  currentUserId={currentUserId}
-                  onEdit={(c) => {
-                    setEditingContent(c);
-                    setIsContentModalOpen(true);
-                  }}
-                  onDelete={(id) => deleteFromDashboard("contents", "contents", id, "Konten dihapus")}
-                  onStatusChange={changeContentStatus}
-                />
+                <ContentKanban contents={filteredContents} viewer={contentViewer} onOpen={(c) => setOpenContentId(c.id)} onStatusChange={changeContentStatus} />
               </div>
             ) : (
-            <ContentListTable
-              contents={filteredContents}
-              isAdmin={isAdmin}
-              isFounder={isFounder}
-                  currentUserId={currentUserId}
-              onEdit={(c) => {
-                setEditingContent(c);
-                setIsContentModalOpen(true);
-              }}
-              onDelete={(id) => deleteFromDashboard("contents", "contents", id, "Konten dihapus")}
-              onStatusChange={changeContentStatus}
-            />
+              <ContentListTable
+                contents={filteredContents}
+                viewer={contentViewer}
+                onOpen={(c) => setOpenContentId(c.id)}
+                onEdit={(c) => openContentForm(c)}
+                onDelete={(id) => deleteFromDashboard("contents", "contents", id, "Konten dihapus")}
+                onStatusChange={changeContentStatus}
+              />
             )}
           </WorkspaceCard>
         );
@@ -1062,7 +1149,7 @@ export default function DashboardPage() {
           <span className="text-sm font-semibold text-slate-900">{current.label}</span>
         </div>
         <div className="flex items-center">
-          {role !== null && <NotificationBell className="md:hidden" onOpenTask={openTaskFromNotification} onNewNotifications={() => void mutateTasks()} />}
+          {role !== null && <NotificationBell className="md:hidden" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onNewNotifications={() => void mutateTasks()} />}
           <button onClick={() => setIsPaletteOpen(true)} aria-label="Cari atau jalankan perintah" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100">
             <Search size={20} />
           </button>
@@ -1074,13 +1161,7 @@ export default function DashboardPage() {
         setActiveTab={handleTabChange}
         isAdmin={isAdmin}
         role={role}
-        onLogout={() => {
-          Cookies.remove("token");
-          Cookies.remove("role");
-          Cookies.remove("user_id");
-          Cookies.remove("refresh_token");
-          router.push("/login");
-        }}
+        onLogout={() => void logout()}
         badges={sidebarBadges}
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={toggleSidebar}
@@ -1123,7 +1204,7 @@ export default function DashboardPage() {
                 </>
               )}
               {isAdmin && <QuickAction icon={History} label="Riwayat Tim" onClick={() => setIsActivityPanelOpen(true)} />}
-              {role !== null && <NotificationBell className="hidden md:block" onOpenTask={openTaskFromNotification} onNewNotifications={() => void mutateTasks()} />}
+              {role !== null && <NotificationBell className="hidden md:block" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onNewNotifications={() => void mutateTasks()} />}
               <button
                 onClick={() => setIsPaletteOpen(true)}
                 className="hidden h-9 items-center gap-2 rounded-lg border border-slate-200 bg-surface pl-3 pr-1.5 text-sm text-slate-400 shadow-sm transition hover:border-slate-300 hover:text-slate-600 md:inline-flex"
@@ -1232,7 +1313,17 @@ export default function DashboardPage() {
       )}
       {isActivityPanelOpen && <ActivityPanel isOpen onClose={() => setIsActivityPanelOpen(false)} activities={activities} />}
       {isCredentialPanelOpen && <CredentialPanel isOpen onClose={() => setIsCredentialPanelOpen(false)} client={selectedClientForVault} />}
-      {isContentModalOpen && <ContentModal isOpen onClose={() => setIsContentModalOpen(false)} onSuccess={mutateDashboard} editData={editingContent} teams={teams} />}
+      {isContentModalOpen && <ContentModal isOpen onClose={() => setIsContentModalOpen(false)} onSuccess={mutateDashboard} editData={editingContent} teams={teams} initialPublishDate={contentDraftDate} currentUserId={currentUserId} />}
+      {openContent && (
+        <ContentDetailDrawer
+          content={openContent}
+          viewer={contentViewer}
+          onClose={() => setOpenContentId(null)}
+          onEdit={(c) => openContentForm(c)}
+          onDelete={(id) => deleteFromDashboard("contents", "contents", id, "Konten dihapus")}
+          onStatusChange={changeContentStatus}
+        />
+      )}
       {isInvoiceModalOpen && <InvoiceModal isOpen onClose={() => setIsInvoiceModalOpen(false)} onSuccess={mutateDashboard} editData={editingInvoice} projects={projects} />}
       {isFeeModalOpen && <FeeCalculatorModal isOpen readOnly={!isFounder} onClose={() => setIsFeeModalOpen(false)} invoice={selectedInvoiceForFee} project={projects.find((p) => p.id === selectedInvoiceForFee?.project_id)} />}
       {isPricelistModalOpen && <PricelistModal isOpen onClose={() => setIsPricelistModalOpen(false)} onSuccess={mutateDashboard} editData={editingPricelist} categories={categories} />}
@@ -1249,11 +1340,12 @@ function QuickAction({ icon: Icon, label, onClick }: { icon: React.ComponentType
   );
 }
 
-function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (mode: ViewMode) => void }) {
+function ViewToggle({ value, onChange, withCalendar = false }: { value: ViewMode; onChange: (mode: ViewMode) => void; withCalendar?: boolean }) {
   const options = [
-    { mode: "kanban", icon: KanbanSquare, label: "Papan" },
-    { mode: "list", icon: LayoutList, label: "Daftar" },
-  ] as const;
+    ...(withCalendar ? [{ mode: "calendar", icon: CalendarDays, label: "Kalender" } as const] : []),
+    { mode: "kanban", icon: KanbanSquare, label: "Papan" } as const,
+    { mode: "list", icon: LayoutList, label: "Daftar" } as const,
+  ];
   return (
     <div className="flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Tampilan">
       {options.map(({ mode, icon: Icon, label }) => (

@@ -104,10 +104,17 @@ func RequireAuth(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Sesi sudah berakhir, silakan login ulang"})
 		return
 	}
+	// Sesi yang sudah di-logout ditolak walau access token-nya belum kedaluwarsa.
+	sid, _ := claims["sid"].(string)
+	if IsSessionRevoked(sid) {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Sesi sudah berakhir, silakan login ulang"})
+		return
+	}
 
 	// Role diambil dari database, bukan dari token: penurunan/kenaikan role langsung berlaku.
 	c.Set("id", idFloat)
 	c.Set("role", state.Role)
+	c.Set("sid", sid)
 
 	// Jika token sah dan data berhasil disimpan, persilakan masuk ke Controller
 	c.Next()
