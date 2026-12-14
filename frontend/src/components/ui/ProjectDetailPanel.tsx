@@ -1,11 +1,12 @@
 /* eslint-disable @next/next/no-img-element */
 import { useState, useRef } from "react";
-import { Trash2, Plus, Briefcase, CalendarClock, Pencil, UserRound, Paperclip, FileText, Eye, Printer, PenTool, ShieldCheck, ClipboardList, FolderKanban, Upload, ListChecks, type LucideIcon } from "lucide-react";
+import { Trash2, Plus, Briefcase, CalendarClock, Pencil, UserRound, Paperclip, FileText, Eye, Printer, FileSignature, ShieldCheck, ClipboardList, FolderKanban, Upload, ListChecks, type LucideIcon } from "lucide-react";
 import toast from "react-hot-toast";
 import useSWR, { mutate as globalMutate } from "swr";
 import { useReactToPrint } from "react-to-print";
 
 import { fetchWithAuth } from "@/utils/fetchApi";
+import { useSignatureRequests } from "@/utils/signatures";
 import { Project, Task, Attachment, TaskStatus, TeamMember } from "@/types";
 import TaskStatusSelect from "@/components/ui/TaskStatusSelect";
 import { isTaskDueToday, isTaskOverdue, sortTasks, taskPermissions, taskStatus, tasksKey } from "@/utils/tasks";
@@ -16,7 +17,7 @@ import dynamic from "next/dynamic";
 // Modal dokumen & tanda tangan cukup berat (react-to-print, signature canvas, template PDF),
 // jadi baru dimuat ketika benar-benar dibuka.
 const QuotationModal = dynamic(() => import("@/components/ui/QuotationModal"), { ssr: false });
-const SignatureModal = dynamic(() => import("@/components/ui/SignatureModal"), { ssr: false });
+const SignatureRequestsModal = dynamic(() => import("./SignatureRequestsModal"), { ssr: false });
 const SPKModal = dynamic(() => import("./SPKModal"), { ssr: false });
 const BASTModal = dynamic(() => import("./BASTModal"), { ssr: false });
 const RequirementModal = dynamic(() => import("./RequirementModal"), { ssr: false });
@@ -34,6 +35,8 @@ interface ProjectDetailPanelProps {
   isAdmin?: boolean;
   /** Untuk Member: hanya bisa mengubah task & lampiran jika ditugaskan di proyek ini. */
   currentUserId?: number | null;
+  /** Founder: penanda tangan default BAST/Quotation (tanda tangan tersimpan dipasang otomatis). */
+  isFounder?: boolean;
   /** Daftar anggota untuk memilih penanggung jawab tugas. */
   teams?: TeamMember[];
 }
@@ -85,7 +88,7 @@ const detailFetcher = async (url: string) => {
   return res.json();
 };
 
-export default function ProjectDetailPanel({ isOpen, onClose, project: baseProject, onRefresh: refreshDashboard, isAdmin = false, currentUserId = null, teams = [] }: ProjectDetailPanelProps) {
+export default function ProjectDetailPanel({ isOpen, onClose, project: baseProject, onRefresh: refreshDashboard, isAdmin = false, isFounder = false, currentUserId = null, teams = [] }: ProjectDetailPanelProps) {
   // Tugas & lampiran tidak lagi ikut di payload dashboard; diambil di sini hanya saat panel dibuka.
   const detailKey = isOpen && baseProject ? `${process.env.NEXT_PUBLIC_API_URL}/api/projects/${baseProject.id}` : null;
   const {
@@ -117,7 +120,8 @@ export default function ProjectDetailPanel({ isOpen, onClose, project: baseProje
   const spkPrintRef = useRef<HTMLDivElement>(null);
   const [isQuotationModalOpen, setIsQuotationModalOpen] = useState(false);
   const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
-  const [clientSignature, setClientSignature] = useState<string | null>(null);
+  // Member hanya menerima dokumen yang ia tanda tangani sebagai pihak Jalcode
+  const signatures = useSignatureRequests(isOpen ? baseProject?.id : null);
   const [isSPKModalOpen, setIsSPKModalOpen] = useState(false);
   const [isBASTModalOpen, setIsBASTModalOpen] = useState(false);
   const [isRequirementModalOpen, setIsRequirementModalOpen] = useState(false);
@@ -247,12 +251,19 @@ export default function ProjectDetailPanel({ isOpen, onClose, project: baseProje
   const isProjectMember = !!project.team_members?.some((m) => m.id === currentUserId);
   const canEdit = isAdmin || isProjectMember;
 
+  // Ringkasan status tanda tangan untuk kartu dokumen
+  const needsMySignature = signatures.requests.filter((r) => r.issuer_id === currentUserId && !r.issuer_signature && r.status !== "cancelled").length;
+  const waitingClient = signatures.requests.filter((r) => r.status === "pending").length;
+  const hasSignatureDocs = signatures.requests.length > 0;
+  const signatureSummary =
+    needsMySignature > 0 ? `${needsMySignature} menunggu tanda tangan Anda` : waitingClient > 0 ? `${waitingClient} menunggu klien` : hasSignatureDocs ? "Status SPK & BAST klien" : "Kirim SPK/BAST via link";
+
   const allDocActions: { icon: LucideIcon; title: string; description: string; tone: string; onClick: () => void; adminOnly?: boolean }[] = [
     { icon: ClipboardList, title: "Analisis Kebutuhan", description: "Dokumen requirement proyek", tone: "bg-violet-50 text-violet-600", onClick: () => setIsRequirementModalOpen(true) },
     { icon: FileText, title: "Buat Quotation", description: "Penawaran harga untuk klien", tone: "bg-primary/[0.07] text-primary", onClick: () => setIsQuotationModalOpen(true), adminOnly: true },
     { icon: Printer, title: "Cetak SPK", description: "Surat perintah kerja", tone: "bg-slate-100 text-slate-700", onClick: () => setIsSPKModalOpen(true), adminOnly: true },
     { icon: ShieldCheck, title: "Serah Terima (BAST)", description: "Berita acara serah terima", tone: "bg-amber-50 text-amber-600", onClick: () => setIsBASTModalOpen(true), adminOnly: true },
-    { icon: PenTool, title: "TTD Klien", description: clientSignature ? "Tanda tangan tersimpan" : "Ambil tanda tangan klien", tone: "bg-emerald-50 text-emerald-600", onClick: () => setIsSignatureModalOpen(true), adminOnly: true },
+    { icon: FileSignature, title: "Tanda tangan dokumen", description: signatureSummary, tone: needsMySignature > 0 ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-600", onClick: () => setIsSignatureModalOpen(true), adminOnly: !hasSignatureDocs },
   ];
   const docActions = allDocActions.filter((a) => !a.adminOnly || isAdmin);
 
@@ -475,7 +486,7 @@ export default function ProjectDetailPanel({ isOpen, onClose, project: baseProje
         onConfirm={executeDelete}
       />
 
-      {isQuotationModalOpen && <QuotationModal isOpen onClose={() => setIsQuotationModalOpen(false)} project={project} />}
+      {isQuotationModalOpen && <QuotationModal isOpen onClose={() => setIsQuotationModalOpen(false)} project={project} isFounder={isFounder} />}
       {taskModal.open && (
         <TaskModal
           isOpen
@@ -487,9 +498,20 @@ export default function ProjectDetailPanel({ isOpen, onClose, project: baseProje
         />
       )}
       {isRequirementModalOpen && <RequirementModal isOpen onClose={() => setIsRequirementModalOpen(false)} project={project} onRefresh={onRefresh} />}
-      {isSignatureModalOpen && <SignatureModal isOpen onClose={() => setIsSignatureModalOpen(false)} onSave={(base64) => setClientSignature(base64)} clientName={project.client?.name} />}
-      {isSPKModalOpen && <SPKModal isOpen onClose={() => setIsSPKModalOpen(false)} project={project} clientSignature={clientSignature} />}
-      {isBASTModalOpen && <BASTModal isOpen onClose={() => setIsBASTModalOpen(false)} project={project} clientSignature={clientSignature} />}
+      {isSignatureModalOpen && (
+        <SignatureRequestsModal
+          isOpen
+          onClose={() => setIsSignatureModalOpen(false)}
+          project={project}
+          isAdmin={isAdmin}
+          currentUserId={currentUserId}
+          requests={signatures.requests}
+          isLoading={signatures.isLoading}
+          onChanged={() => void signatures.mutate()}
+        />
+      )}
+      {isSPKModalOpen && <SPKModal isOpen onClose={() => setIsSPKModalOpen(false)} project={project} currentUserId={currentUserId} isFounder={isFounder} onRequested={() => void signatures.mutate()} />}
+      {isBASTModalOpen && <BASTModal isOpen onClose={() => setIsBASTModalOpen(false)} project={project} isFounder={isFounder} onRequested={() => void signatures.mutate()} />}
     </>
   );
 }

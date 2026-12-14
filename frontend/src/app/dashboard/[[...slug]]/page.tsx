@@ -626,6 +626,12 @@ export default function DashboardPage() {
     setSelectedProject(p);
     setIsDetailPanelOpen(true);
   };
+  // Notifikasi tanda tangan dokumen merujuk ke proyek
+  const openProjectFromNotification = (projectId: number) => {
+    const p = projects.find((item) => item.id === projectId);
+    if (p) openProjectDetail(p);
+    else toast.error("Proyek tidak ditemukan atau Anda tidak lagi punya akses");
+  };
   const openNewProject = () => {
     setEditingProject(null);
     setIsProjectModalOpen(true);
@@ -1149,7 +1155,7 @@ export default function DashboardPage() {
           <span className="text-sm font-semibold text-slate-900">{current.label}</span>
         </div>
         <div className="flex items-center">
-          {role !== null && <NotificationBell className="md:hidden" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onNewNotifications={() => void mutateTasks()} />}
+          {role !== null && <NotificationBell className="md:hidden" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onOpenProject={openProjectFromNotification} onNewNotifications={() => void mutateTasks()} />}
           <button onClick={() => setIsPaletteOpen(true)} aria-label="Cari atau jalankan perintah" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100">
             <Search size={20} />
           </button>
@@ -1204,7 +1210,7 @@ export default function DashboardPage() {
                 </>
               )}
               {isAdmin && <QuickAction icon={History} label="Riwayat Tim" onClick={() => setIsActivityPanelOpen(true)} />}
-              {role !== null && <NotificationBell className="hidden md:block" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onNewNotifications={() => void mutateTasks()} />}
+              {role !== null && <NotificationBell className="hidden md:block" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onOpenProject={openProjectFromNotification} onNewNotifications={() => void mutateTasks()} />}
               <button
                 onClick={() => setIsPaletteOpen(true)}
                 className="hidden h-9 items-center gap-2 rounded-lg border border-slate-200 bg-surface pl-3 pr-1.5 text-sm text-slate-400 shadow-sm transition hover:border-slate-300 hover:text-slate-600 md:inline-flex"
@@ -1238,7 +1244,7 @@ export default function DashboardPage() {
       <CommandPalette isOpen={isPaletteOpen} onClose={() => setIsPaletteOpen(false)} items={paletteItems} records={paletteRecords} />
 
       {/* MODAL & PANEL */}
-      {isDetailPanelOpen && <ProjectDetailPanel isOpen onClose={() => setIsDetailPanelOpen(false)} project={projects.find((p) => p.id === selectedProject?.id) || null} onRefresh={mutateDashboard} isAdmin={isAdmin} currentUserId={currentUserId} teams={teams} />}
+      {isDetailPanelOpen && <ProjectDetailPanel isOpen onClose={() => setIsDetailPanelOpen(false)} project={projects.find((p) => p.id === selectedProject?.id) || null} onRefresh={mutateDashboard} isAdmin={isAdmin} isFounder={isFounder} currentUserId={currentUserId} teams={teams} />}
       {openTaskData && (
         <TaskDetailDrawer
           key={`${openTaskData.id}-${openTask?.startReturn ? "return" : "view"}`}

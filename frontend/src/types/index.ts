@@ -108,7 +108,9 @@ export type NotificationType =
   | "content_assigned"
   | "content_comment"
   | "content_due_soon"
-  | "content_overdue";
+  | "content_overdue"
+  | "document_sign_needed"
+  | "document_signed";
 
 export interface AppNotification {
   id: number;

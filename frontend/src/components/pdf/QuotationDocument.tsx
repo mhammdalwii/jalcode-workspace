@@ -1,6 +1,7 @@
 import React, { forwardRef } from "react";
 import { Project } from "@/types";
 import Letterhead from "./Letterhead";
+import SignatureMark from "./SignatureMark";
 
 interface QuotationItem {
   description: string;
@@ -24,6 +25,8 @@ interface QuotationProps {
     accountName: string; // TAMBAHAN — nama badan usaha, bukan nama pribadi
     accountNumber: string;
   };
+  /** Tanda tangan penerbit (Founder) yang tersimpan. */
+  issuerSignature?: string | null;
 }
 
 // TAMBAHAN: nilai default sementara sampai Jalcode punya rekening badan usaha.
@@ -34,7 +37,7 @@ const DEFAULT_PAYMENT = {
   accountNumber: "1851048968",
 };
 
-const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project, items, scope, payment }, ref) => {
+const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project, items, scope, payment, issuerSignature }, ref) => {
   const totalInvestasi = items.reduce((acc, curr) => acc + curr.cost, 0);
   const totalWaktu = items.reduce((acc, curr) => acc + (Number(curr.duration) || 0), 0);
 
@@ -163,7 +166,8 @@ const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project,
 
         <div className="flex justify-end pr-12">
           <div className="text-center">
-            <p className="mb-20">Hormat kami,</p>
+            <p className={issuerSignature ? "mb-2" : "mb-20"}>Hormat kami,</p>
+            {issuerSignature && <SignatureMark image={issuerSignature} alt="Tanda Tangan Muhammad Alwi" />}
             <div className="relative inline-block">
               <p className="font-bold text-md underline uppercase">MUHAMMAD ALWI</p>
               <p className="text-xs uppercase tracking-widest text-gray-500 mt-1">Founder Jalcode</p>

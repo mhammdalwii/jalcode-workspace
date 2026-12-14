@@ -6,6 +6,15 @@ import type { NextRequest } from "next/server";
  * Hanya mengecek ada/tidaknya sesi; validasi token sebenarnya dilakukan backend.
  */
 export function proxy(request: NextRequest) {
+  // Halaman tanda tangan klien bersifat publik (akses lewat token di link), tanpa login.
+  // Link berisi token rahasia: jangan diindeks mesin pencari dan jangan bocor lewat header Referer.
+  if (request.nextUrl.pathname.startsWith("/tanda-tangan/")) {
+    const res = NextResponse.next();
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    res.headers.set("Referrer-Policy", "no-referrer");
+    return res;
+  }
+
   // Ambil token JWT dari Cookies browser
   // Access token cookie hanya hidup 1 jam; selama refresh token masih ada, sesi dianggap aktif
   // dan fetchWithAuth akan memperbarui access token secara otomatis.

@@ -16,9 +16,11 @@ Versi saat ini: **v2** (tag `v2.0.0`).
 - **Ringkasan**: statistik proyek, kartu "Tugas perlu perhatian" (perlu dicek dan terlambat).
 - **Proyek**: daftar proyek, panel detail, lampiran, requirement, tim yang ditugaskan.
 - **Tugas Tim**: penanggung jawab, tenggat, status `Belum → Dikerjakan → Perlu dicek → Selesai`. Status "Selesai" dikonfirmasi oleh pemberi tugas atau Admin. Setiap tugas punya panel detail dengan **komentar**; tugas yang dikembalikan bisa disertai alasan.
-- **Notifikasi** (ikon lonceng): tugas baru, siap dicek, diterima, dikembalikan, komentar baru, tenggat besok, dan terlambat. Diperbarui otomatis tiap menit.
+- **Notifikasi** (ikon lonceng): tugas baru, siap dicek, diterima, dikembalikan, komentar baru, tenggat besok, terlambat, serta dokumen yang perlu/sudah ditandatangani. Diperbarui otomatis tiap menit.
 - **Rekap tim** (Admin, di menu Tugas Tim): per anggota — tugas aktif, perlu dicek, selesai, persentase tepat waktu, dan yang terlambat.
 - **Kalender konten**: tampilan kalender bulanan (seret untuk menggeser jadwal tayang), papan per tahap, dan daftar. Alur: Ide → (Founder setuju) Produksi ⇄ Review → Terjadwal → Published; ide yang ditolak bisa diperbaiki lalu diajukan ulang. Setiap konten punya brief, link desain, caption siap salin, format, dan PIC. Pihak terkait diberi notifikasi di setiap tahap, dan setiap konten punya kolom diskusi (alasan tolak/revisi ikut tercatat di sana). Pengingat otomatis: H-1 jadwal tayang bila konten belum siap atau perlu diunggah, dan saat lewat jadwal tapi belum Published.
+- **Tanda tangan dokumen**: dari menu SPK/BAST, klik "Minta tanda tangan klien" untuk membuat link (berlaku 7 hari, sekali pakai) yang bisa disalin atau dikirim lewat WhatsApp. Klien membuka link di HP tanpa login, membaca dokumen, mengetik nama, menyetujui, lalu tanda tangan. Isi dokumen dikunci saat link dibuat; waktu, nama, IP, dan perangkat penanda tangan tercatat. Status dan dokumen bertanda tangan bisa dilihat/dicetak di "Tanda tangan dokumen" pada panel proyek.
+- **Tanda tangan saya** (Pengaturan → Tanda tangan): gambar atau unggah foto sekali, lalu otomatis terpasang di SPK/BAST/Quotation yang Anda terbitkan sendiri. Bila Admin membuat dokumen atas nama Founder atau PJ, slot tanda tangan Jalcode menunggu sampai yang bersangkutan menekan "Tanda tangani".
 - **Klien & kredensial** (kredensial terenkripsi), **Rapat** beserta action item, **Mentee**, **Pricelist**, **Invoice** dan bagi hasil.
 - Command palette (`Ctrl+K`), dark mode, tampilan kartu di HP.
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
-import { AlertTriangle, Bell, CalendarClock, CheckCheck, CheckCircle2, ClipboardCheck, Lightbulb, ListPlus, MessageSquare, PenLine, RotateCcw, ThumbsUp, UserPlus, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Bell, CalendarClock, CheckCheck, CheckCircle2, ClipboardCheck, FileCheck2, FileSignature, Lightbulb, ListPlus, MessageSquare, PenLine, RotateCcw, ThumbsUp, UserPlus, XCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/components/ui/kit";
 import { fetchWithAuth } from "@/utils/fetchApi";
 import { relativeTime } from "@/utils/time";
@@ -34,6 +34,8 @@ const TYPE_STYLE: Record<NotificationType, { icon: LucideIcon; tone: string }> =
   content_comment: { icon: MessageSquare, tone: "bg-blue-50 text-blue-600" },
   content_due_soon: { icon: CalendarClock, tone: "bg-amber-50 text-amber-600" },
   content_overdue: { icon: AlertTriangle, tone: "bg-red-50 text-red-600" },
+  document_sign_needed: { icon: FileSignature, tone: "bg-amber-50 text-amber-600" },
+  document_signed: { icon: FileCheck2, tone: "bg-emerald-50 text-emerald-600" },
 };
 
 interface NotificationBellProps {
@@ -41,13 +43,15 @@ interface NotificationBellProps {
   onOpenTask: (taskId: number) => void;
   /** Buka konten (kalender konten) yang dirujuk notifikasi. */
   onOpenContent?: (contentId: number) => void;
+  /** Buka detail proyek (mis. notifikasi tanda tangan dokumen). */
+  onOpenProject?: (projectId: number) => void;
   /** Dipanggil saat ada notifikasi baru masuk (mis. untuk menyegarkan daftar tugas). */
   onNewNotifications?: () => void;
   className?: string;
 }
 
 /** Lonceng notifikasi: diperbarui otomatis tiap menit dan saat tab kembali aktif. */
-export default function NotificationBell({ onOpenTask, onOpenContent, onNewNotifications, className }: NotificationBellProps) {
+export default function NotificationBell({ onOpenTask, onOpenContent, onOpenProject, onNewNotifications, className }: NotificationBellProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const { data, mutate } = useSWR(KEY, fetcher, { refreshInterval: 60_000, revalidateOnFocus: true, keepPreviousData: true });
@@ -128,7 +132,7 @@ export default function NotificationBell({ onOpenTask, onOpenContent, onNewNotif
                 <Bell size={20} />
               </span>
               <p className="text-sm font-semibold text-slate-800">Belum ada notifikasi</p>
-              <p className="mt-1 text-xs text-slate-500">Tugas, komentar, pengingat tenggat, dan kabar konten akan muncul di sini.</p>
+              <p className="mt-1 text-xs text-slate-500">Tugas, komentar, pengingat tenggat, kabar konten, dan tanda tangan dokumen akan muncul di sini.</p>
             </div>
           ) : (
             <ul className="overflow-y-auto">
@@ -143,6 +147,7 @@ export default function NotificationBell({ onOpenTask, onOpenContent, onNewNotif
                         setOpen(false);
                         if (n.task_id) onOpenTask(n.task_id);
                         else if (n.content_id) onOpenContent?.(n.content_id);
+                        else if (n.project_id) onOpenProject?.(n.project_id);
                       }}
                       className={cn("flex w-full gap-3 border-b border-slate-100 px-4 py-3 text-left transition last:border-0 hover:bg-slate-50", !n.read_at && "bg-primary/[0.03]")}
                     >

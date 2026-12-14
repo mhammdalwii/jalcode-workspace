@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, forwardRef } from "react";
-import { Save, Lock, LogOut, Building, ShieldCheck, Upload, EyeOff, Eye, Info, ListTree, Plus, Trash2, Tag, type LucideIcon } from "lucide-react";
+import { Save, Lock, LogOut, Building, ShieldCheck, Upload, EyeOff, Eye, Info, ListTree, Plus, Trash2, Tag, PenLine, type LucideIcon } from "lucide-react";
 import toast from "react-hot-toast";
 
 // IMPORT ZOD & REACT-HOOK-FORM
@@ -11,6 +11,7 @@ import { clearSessionAndRedirect, fetchWithAuth, storeSessionTokens } from "@/ut
 import { isAdminOrFounder } from "@/utils/auth";
 import { Category } from "@/types";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import MySignatureSettings from "@/components/dashboard/MySignatureSettings";
 import { Button, IconButton, Field, Badge, EmptyState, inputClass, cn } from "@/components/ui/kit";
 
 const securitySchema = z
@@ -32,11 +33,12 @@ interface SettingsViewProps {
   canEditAgency?: boolean;
 }
 
-type SubTab = "profile" | "security" | "categories";
+type SubTab = "profile" | "security" | "categories" | "signature";
 
 const TABS: { id: SubTab; label: string; icon: LucideIcon }[] = [
   { id: "profile", label: "Profil Agensi", icon: Building },
   { id: "categories", label: "Master Kategori", icon: ListTree },
+  { id: "signature", label: "Tanda tangan", icon: PenLine },
   { id: "security", label: "Keamanan", icon: ShieldCheck },
 ];
 
@@ -365,6 +367,12 @@ export default function SettingsView({ onSuccess, canEditAgency = false }: Setti
                 )}
               </div>
             </SettingsCard>
+          </div>
+        )}
+
+        {activeSubTab === "signature" && (
+          <div className="animate-in">
+            <MySignatureSettings />
           </div>
         )}
 

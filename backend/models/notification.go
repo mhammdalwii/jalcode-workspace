@@ -26,6 +26,12 @@ const (
 	NotifContentOverdue  = "content_overdue"  // lewat jadwal tayang tapi belum Published
 )
 
+// Jenis notifikasi dokumen proyek.
+const (
+	NotifDocumentSignNeeded = "document_sign_needed" // dokumen atas namamu menunggu tanda tanganmu
+	NotifDocumentSigned     = "document_signed"      // klien sudah menandatangani dokumen
+)
+
 // Notification adalah pemberitahuan untuk satu penerima.
 // TaskID/ProjectID/ContentID sengaja tanpa foreign key: notifikasinya dihapus manual saat tugas/konten dihapus.
 type Notification struct {

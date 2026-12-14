@@ -4,15 +4,19 @@ import { useReactToPrint } from "react-to-print";
 import QuotationDocument from "@/components/pdf/QuotationDocument";
 import CurrencyInput from "@/components/ui/CurrencyInput";
 import { Project } from "@/types";
+import { useMySignature } from "@/utils/signatures";
 import { Button, Field, FormSection, IconButton, Modal, cn, inputClass, rupiah, textareaClass } from "@/components/ui/kit";
 
 interface QuotationModalProps {
   isOpen: boolean;
   onClose: () => void;
   project: Project | null;
+  /** Quotation ditandatangani Founder; tanda tangan tersimpan dipasang otomatis bila Founder yang membuat. */
+  isFounder?: boolean;
 }
 
-export default function QuotationModal({ isOpen, onClose, project }: QuotationModalProps) {
+export default function QuotationModal({ isOpen, onClose, project, isFounder = false }: QuotationModalProps) {
+  const { signature: mySignature } = useMySignature(isOpen && isFounder);
   const printRef = useRef<HTMLDivElement>(null);
   const handlePrint = useReactToPrint({
     contentRef: printRef,
@@ -180,7 +184,7 @@ export default function QuotationModal({ isOpen, onClose, project }: QuotationMo
           </div>
           <div className="flex-1 overflow-auto p-4 sm:p-6">
             <div className="light-scope mx-auto w-fit overflow-hidden rounded-sm bg-surface shadow-lg ring-1 ring-slate-200 [zoom:0.42] sm:[zoom:0.7] lg:[zoom:0.6] xl:[zoom:0.78]">
-              <QuotationDocument ref={printRef} project={project} items={items} scope={scope} />
+              <QuotationDocument ref={printRef} project={project} items={items} scope={scope} issuerSignature={isFounder ? mySignature : null} />
             </div>
           </div>
         </div>
