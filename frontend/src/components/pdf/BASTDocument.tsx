@@ -1,10 +1,19 @@
 import React, { forwardRef } from "react";
-import { Project } from "@/types";
 import Letterhead from "./Letterhead";
+import SignatureMark from "./SignatureMark";
+import type { DocProject } from "@/utils/signatures";
 
 interface BASTProps {
-  project: Project;
+  project: DocProject;
   clientSignature?: string | null;
+  /** Tanda tangan pihak Jalcode (penerbit dokumen). */
+  issuerSignature?: string | null;
+  issuerSignedAt?: string | null;
+  /** Keterangan TTD elektronik klien (nama yang diketik & waktunya) bila ditandatangani lewat link. */
+  clientSignedBy?: string | null;
+  clientSignedAt?: string | null;
+  /** Tanggal dokumen yang dibekukan (ISO). Kosong = hari ini. */
+  docDate?: string | null;
   bastData: {
     spkNumber: string;
     spkDate: string;
@@ -13,15 +22,15 @@ interface BASTProps {
   };
 }
 
-const BASTDocument = forwardRef<HTMLDivElement, BASTProps>(({ project, clientSignature, bastData }, ref) => {
-  const todayDate = new Date();
+const BASTDocument = forwardRef<HTMLDivElement, BASTProps>(({ project, clientSignature, bastData, issuerSignature, issuerSignedAt, clientSignedBy, clientSignedAt, docDate }, ref) => {
+  const todayDate = docDate ? new Date(docDate) : new Date();
   const hari = todayDate.toLocaleDateString("id-ID", { weekday: "long" });
   const tanggal = todayDate.toLocaleDateString("id-ID", { day: "numeric" });
   const bulan = todayDate.toLocaleDateString("id-ID", { month: "long" });
   const tahun = todayDate.getFullYear();
 
   // Hitung tanggal akhir garansi
-  const endDate = new Date();
+  const endDate = new Date(todayDate);
   endDate.setMonth(endDate.getMonth() + bastData.warrantyMonths);
   const tanggalAkhirGaransi = endDate.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
 
@@ -133,14 +142,13 @@ const BASTDocument = forwardRef<HTMLDivElement, BASTProps>(({ project, clientSig
         <div className="flex justify-between px-8">
           <div className="text-center w-1/2">
             <p className="mb-2 font-bold">PIHAK KESATU</p>
-            <div className="h-16 mb-1"></div>
+            <SignatureMark image={issuerSignature} alt="Tanda Tangan Muhammad Alwi" signedBy={issuerSignedAt ? "Muhammad Alwi" : null} signedAt={issuerSignedAt} />
             <p className="font-bold underline uppercase">MUHAMMAD ALWI</p>
             <p className="text-[10px] text-gray-500 uppercase tracking-widest font-sans">Founder Jalcode</p>
           </div>
           <div className="text-center w-1/2">
             <p className="mb-2 font-bold">PIHAK KEDUA</p>
-            {/* eslint-disable-next-line @next/next/no-img-element -- tanda tangan berupa data URL untuk dokumen cetak; next/image tidak dibutuhkan */}
-            {clientSignature ? <img src={clientSignature} alt="Tanda Tangan Klien" className="h-16 mx-auto mb-1 mix-blend-multiply object-contain" /> : <div className="h-16 mb-1"></div>}
+            <SignatureMark image={clientSignature} alt="Tanda Tangan Klien" signedBy={clientSignedBy} signedAt={clientSignedAt} />
             <p className="font-bold underline">{project.client?.name || "................................"}</p>
             <p className="text-[10px] text-gray-500 uppercase tracking-widest font-sans">Pihak Klien</p>
           </div>

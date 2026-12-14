@@ -1,11 +1,19 @@
 import React, { forwardRef } from "react";
-import { Project } from "@/types";
 import Letterhead from "./Letterhead";
-import Image from "next/image";
+import SignatureMark from "./SignatureMark";
+import type { DocPerson, DocProject } from "@/utils/signatures";
 
 interface SPKProps {
-  project: Project;
+  project: DocProject;
   clientSignature?: string | null;
+  /** Tanda tangan pihak Jalcode (penerbit dokumen). */
+  issuerSignature?: string | null;
+  issuerSignedAt?: string | null;
+  /** Keterangan TTD elektronik klien (nama yang diketik & waktunya) bila ditandatangani lewat link. */
+  clientSignedBy?: string | null;
+  clientSignedAt?: string | null;
+  /** Tanggal dokumen yang dibekukan (ISO). Kosong = hari ini. */
+  docDate?: string | null;
   spkData: {
     duration: string;
     cost: number;
@@ -18,12 +26,11 @@ interface SPKProps {
     lateDeliveryGraceDays?: number; // TAMBAHAN: toleransi keterlambatan pengerjaan, default 7
     jurisdiction?: string; // TAMBAHAN: kota pengadilan, default "Makassar"
   };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  pj: any;
+  pj: DocPerson | null;
 }
 
-const SPKDocument = forwardRef<HTMLDivElement, SPKProps>(({ project, clientSignature, spkData, pj }, ref) => {
-  const todayDate = new Date();
+const SPKDocument = forwardRef<HTMLDivElement, SPKProps>(({ project, clientSignature, spkData, pj, issuerSignature, issuerSignedAt, clientSignedBy, clientSignedAt, docDate }, ref) => {
+  const todayDate = docDate ? new Date(docDate) : new Date();
   const hari = todayDate.toLocaleDateString("id-ID", { weekday: "long" });
   const tanggal = todayDate.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
 
@@ -189,17 +196,13 @@ const SPKDocument = forwardRef<HTMLDivElement, SPKProps>(({ project, clientSigna
         <div className="flex justify-between px-8">
           <div className="text-center w-1/2">
             <p className="mb-2 font-bold">PIHAK PERTAMA</p>
-            {clientSignature ? (
-              <Image src={clientSignature} alt="Tanda Tangan Klien" width={160} height={64} className="mx-auto mb-1 h-16 w-auto object-contain mix-blend-multiply" unoptimized={clientSignature.startsWith("data:")} />
-            ) : (
-              <div className="mb-1 h-16"></div>
-            )}
+            <SignatureMark image={clientSignature} alt="Tanda Tangan Klien" signedBy={clientSignedBy} signedAt={clientSignedAt} />
             <p className="font-bold underline">{project.client?.name || "................................"}</p>
             <p className="text-xs text-gray-500">{project.client?.company || "Klien / Representatif"}</p>
           </div>
           <div className="text-center w-1/2">
             <p className="mb-2 font-bold">PIHAK KEDUA</p>
-            <div className="h-16 mb-1 flex items-center justify-center"></div>
+            <SignatureMark image={issuerSignature} alt={`Tanda Tangan ${pihakKeduaName}`} signedBy={issuerSignedAt ? pihakKeduaName : null} signedAt={issuerSignedAt} />
             <p className="font-bold">{pihakKeduaName}</p>
             <p className="text-xs text-gray-500">{pihakKeduaRole}, Jalcode</p>
           </div>

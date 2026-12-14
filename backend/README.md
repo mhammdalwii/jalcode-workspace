@@ -53,6 +53,11 @@ Admin = Founder atau Admin. "Login" = semua user yang sudah login, dengan aturan
 | Konten   | `GET`, `POST`, `PUT /:id`, `DELETE /:id` di `/api/contents`                                       | Login (Member hanya miliknya)            |
 |          | `GET`, `POST /api/contents/:id/comments`, `DELETE /api/contents/:id/comments/:commentId` | Login (hapus: penulis atau Admin) |
 |          | `PATCH /api/contents/:id/status`: setujui/tolak ide (Founder), ajukan review/tarik kembali & ajukan ulang ide yang ditolak (PIC/pembuat), pindah tahap lain (Admin) | Lihat kolom kiri |
+| Tanda tangan | `GET`, `PUT`, `DELETE /api/me/signature` (tanda tangan tersimpan, PNG)                         | Login (hanya milik sendiri)              |
+|          | `GET /api/projects/:id/signature-requests`                                                        | Login (Member hanya dokumen atas namanya; token link hanya untuk Admin) |
+|          | `POST /api/projects/:id/signature-requests`, `POST /api/signature-requests/:id/cancel`            | Admin                                    |
+|          | `POST /api/signature-requests/:id/issuer-sign`                                                    | Penanda tangan Jalcode dokumen itu       |
+|          | `GET`, `POST /api/public/sign/:token` (klien membuka & menandatangani; 60 request/menit per IP)    | Publik (token link, sekali pakai, 7 hari)|
 | Rapat    | `GET /api/meetings/`, `PATCH /api/meetings/actions/:action_id/status`                             | Login (Member hanya action item miliknya)|
 |          | `POST`, `PUT /:id`, `DELETE /:id`                                                                 | Admin                                    |
 | Mentee   | `GET /api/mentees/`                                                                               | Login (Member hanya bimbingannya)        |

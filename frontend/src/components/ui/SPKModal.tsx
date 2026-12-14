@@ -1,19 +1,26 @@
 import { useState, useRef, useEffect } from "react";
-import { Printer, FileSignature, Eye, CheckCircle2, AlertCircle } from "lucide-react";
+import { Printer, FileSignature, Eye, Link2 } from "lucide-react";
+import toast from "react-hot-toast";
 import { useReactToPrint } from "react-to-print";
 import SPKDocument from "@/components/pdf/SPKDocument";
 import { Project } from "@/types";
 import CurrencyInput from "@/components/ui/CurrencyInput";
 import { Button, Field, FormSection, Modal, cn, inputClass, selectClass } from "@/components/ui/kit";
+import SignLinkDialog from "@/components/ui/SignLinkDialog";
+import IssuerSignatureNote from "@/components/ui/IssuerSignatureNote";
+import { createSignatureRequest, docProject, useMySignature, type SignatureRequest } from "@/utils/signatures";
 
 interface SPKModalProps {
   isOpen: boolean;
   onClose: () => void;
   project: Project | null;
-  clientSignature: string | null;
+  currentUserId: number | null;
+  isFounder: boolean;
+  /** Dipanggil setelah link tanda tangan dibuat (mis. menyegarkan daftar dokumen). */
+  onRequested?: () => void;
 }
 
-export default function SPKModal({ isOpen, onClose, project, clientSignature }: SPKModalProps) {
+export default function SPKModal({ isOpen, onClose, project, currentUserId, isFounder, onRequested }: SPKModalProps) {
   const printRef = useRef<HTMLDivElement>(null);
 
   const handlePrint = useReactToPrint({
@@ -35,13 +42,15 @@ export default function SPKModal({ isOpen, onClose, project, clientSignature }: 
   const [selectedPjId, setSelectedPjId] = useState<number>(0);
 
   const teamMembers = project?.team_members || [];
+  const { signature: mySignature } = useMySignature(isOpen);
+  const [creating, setCreating] = useState(false);
+  const [linkRequest, setLinkRequest] = useState<SignatureRequest | null>(null);
 
   // Sinkronisasi data saat modal dibuka atau proyek berganti
   useEffect(() => {
     if (isOpen && project) {
       // Set default PJ ke anggota pertama jika ada, jika tidak ada set 0 (nanti fallback ke Muhammad Alwi)
       if (project.team_members && project.team_members.length > 0) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         setSelectedPjId(project.team_members[0].id);
       } else {
         setSelectedPjId(0);
@@ -53,23 +62,49 @@ export default function SPKModal({ isOpen, onClose, project, clientSignature }: 
 
   // Cari objek anggota tim yang terpilih untuk dikirim ke dokumen PDF
   const selectedPj = teamMembers.find((m) => m.id === selectedPjId) || null;
+  // Tanda tangan otomatis hanya bila penanda tangan Jalcode adalah orang yang sedang membuat dokumen
+  const isIssuer = selectedPjId === 0 ? isFounder : selectedPjId === currentUserId;
+  const issuerName = selectedPj?.name ?? "Founder";
+
+  const requestClientSignature = async () => {
+    setCreating(true);
+    try {
+      const req = await createSignatureRequest(
+        project.id,
+        "spk",
+        { project: docProject(project), spkData, pj: selectedPj ? { id: selectedPj.id, name: selectedPj.name, role: selectedPj.role } : null, doc_date: new Date().toISOString() },
+        selectedPjId,
+      );
+      setLinkRequest(req);
+      onRequested?.();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal membuat link tanda tangan");
+    } finally {
+      setCreating(false);
+    }
+  };
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       icon={FileSignature}
       size="2xl"
       title="Draft perjanjian kerja (SPK)"
+      locked={creating || !!linkRequest}
       description={`Surat perintah kerja untuk ${project.title}`}
       bodyClassName="p-0!"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} className="sm:mr-auto">
             Batal
           </Button>
-          <Button icon={Printer} onClick={handlePrint}>
+          <Button variant="secondary" icon={Printer} onClick={handlePrint}>
             Cetak / Simpan PDF
+          </Button>
+          <Button icon={Link2} onClick={requestClientSignature} loading={creating}>
+            Minta tanda tangan klien
           </Button>
         </>
       }
@@ -88,15 +123,7 @@ export default function SPKModal({ isOpen, onClose, project, clientSignature }: 
                 ))}
               </select>
             </Field>
-            <div
-              className={cn(
-                "flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium",
-                clientSignature ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700",
-              )}
-            >
-              {clientSignature ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
-              {clientSignature ? "Tanda tangan klien sudah tersedia." : "Tanda tangan klien belum dibubuhkan."}
-            </div>
+            <IssuerSignatureNote isIssuer={isIssuer} hasSignature={!!mySignature} issuerName={issuerName} />
           </FormSection>
 
           <FormSection title="Nilai & waktu">
@@ -141,11 +168,13 @@ export default function SPKModal({ isOpen, onClose, project, clientSignature }: 
           </div>
           <div className="flex-1 overflow-auto p-4 sm:p-6">
             <div className="light-scope mx-auto w-fit overflow-hidden rounded-sm bg-surface shadow-lg ring-1 ring-slate-200 [zoom:0.42] sm:[zoom:0.7] lg:[zoom:0.6] xl:[zoom:0.78]">
-              <SPKDocument ref={printRef} project={project} clientSignature={clientSignature} spkData={spkData} pj={selectedPj} />
+              <SPKDocument ref={printRef} project={project} spkData={spkData} pj={selectedPj} issuerSignature={isIssuer ? mySignature : null} />
             </div>
           </div>
         </div>
       </div>
     </Modal>
+      <SignLinkDialog request={linkRequest} projectTitle={project.title} clientPhone={project.client?.phone} onClose={() => setLinkRequest(null)} />
+    </>
   );
 }

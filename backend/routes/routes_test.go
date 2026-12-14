@@ -24,6 +24,7 @@ func TestAllRoutesRegisterWithoutConflict(t *testing.T) {
 	SetupCategoryRoutes(r)
 	SetupMeetingRoutes(r)
 	SetupNotificationRoutes(r)
+	SetupSignatureRoutes(r)
 
 	want := map[string]bool{
 		"GET /api/tasks/:id/comments":                  false,
@@ -32,6 +33,11 @@ func TestAllRoutesRegisterWithoutConflict(t *testing.T) {
 		"GET /api/notifications/":                      false,
 		"POST /api/notifications/read-all":             false,
 		"PATCH /api/notifications/:id/read":            false,
+		"POST /api/projects/:id/signature-requests":    false,
+		"GET /api/projects/:id/signature-requests":     false,
+		"POST /api/signature-requests/:id/issuer-sign": false,
+		"POST /api/public/sign/:token":                 false,
+		"PUT /api/me/signature":                        false,
 		"POST /api/auth/logout":                        false,
 		"POST /api/auth/logout-all":                    false,
 		"GET /api/contents/:id/comments":               false,
