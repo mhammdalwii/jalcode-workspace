@@ -1,0 +1,35 @@
+package routes
+
+import (
+	"jalcode-api/controllers"
+	"jalcode-api/middleware"
+
+	"github.com/gin-gonic/gin"
+)
+
+// SetupFinanceRoutes: kas agensi. Founder & Admin melihat dan mencatat; mengubah, menghapus,
+// mengelola rekening (saldo awal), dan membatalkan pembayaran komisi hanya Founder.
+func SetupFinanceRoutes(r *gin.Engine) {
+	f := r.Group("/api/finance", middleware.RequireAuth, middleware.RequireAdmin)
+	{
+		f.GET("/meta", controllers.GetFinanceMeta)
+		f.GET("/summary", controllers.GetFinanceSummary)
+		f.GET("/projects", controllers.GetFinanceProjects)
+
+		f.GET("/accounts", controllers.GetFinanceAccounts)
+		f.POST("/accounts", middleware.RequireFounder, controllers.CreateFinanceAccount)
+		f.PUT("/accounts/:id", middleware.RequireFounder, controllers.UpdateFinanceAccount)
+		f.DELETE("/accounts/:id", middleware.RequireFounder, controllers.DeleteFinanceAccount)
+
+		f.GET("/transactions", controllers.GetFinanceTransactions)
+		f.POST("/transactions", controllers.CreateFinanceTransaction)
+		f.PUT("/transactions/:id", middleware.RequireFounder, controllers.UpdateFinanceTransaction)
+		f.DELETE("/transactions/:id", middleware.RequireFounder, controllers.DeleteFinanceTransaction)
+		f.POST("/transactions/:id/receipt", controllers.UploadTransactionReceipt)
+		f.DELETE("/transactions/:id/receipt", middleware.RequireFounder, controllers.DeleteTransactionReceipt)
+
+		f.GET("/commissions", controllers.GetFinanceCommissions)
+		f.POST("/commissions/:id/pay", controllers.PayCommission)
+		f.POST("/commissions/:id/unpay", middleware.RequireFounder, controllers.UnpayCommission)
+	}
+}

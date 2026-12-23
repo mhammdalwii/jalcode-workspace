@@ -192,6 +192,9 @@ export interface Invoice {
   notes: string;
   items?: InvoiceItem[];
   created_at: string;
+  /** Total pembayaran yang tercatat di kas & sisanya (0 bila lunas). */
+  paid_amount?: number;
+  remaining_amount?: number;
 }
 
 export interface InvoiceItem {

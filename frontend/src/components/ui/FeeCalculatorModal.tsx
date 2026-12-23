@@ -109,7 +109,10 @@ export default function FeeCalculatorModal({ isOpen, onClose, invoice, project, 
         body: JSON.stringify({ distributions }),
       });
 
-      if (!res.ok) throw new Error("Gagal menyimpan data profit sharing");
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json?.error || "Gagal menyimpan data profit sharing");
+      }
 
       toast.success("Catatan komisi berhasil dikunci di database!");
       onClose();

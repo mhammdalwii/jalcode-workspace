@@ -68,6 +68,9 @@ Admin = Founder atau Admin. "Login" = semua user yang sudah login, dengan aturan
 |          | `POST`, `DELETE /:id`                                                                             | Admin                                    |
 | Invoice  | `GET`, `POST`, `PUT /:id`, `GET /:id/profit` di `/api/invoices`                                    | Admin                                    |
 |          | `DELETE /api/invoices/:id`, `POST /api/invoices/:id/profit`                                        | Founder                                  |
+| Keuangan | `GET /api/finance/summary?month=YYYY-MM`, `/meta`, `/accounts`, `/transactions` (filter `from`, `to`, `type`, `account_id`, `category`, `project_id`, `invoice_id`), `/projects`, `/commissions?status=` | Admin |
+|          | `POST /api/finance/transactions`, `POST /transactions/:id/receipt`, `POST /commissions/:id/pay`     | Admin                                    |
+|          | `PUT`/`DELETE /api/finance/transactions/:id`, `DELETE /transactions/:id/receipt`, `POST`/`PUT`/`DELETE /accounts`, `POST /commissions/:id/unpay` | Founder |
 | Aktivitas| `GET /api/activities/`                                                                            | Admin                                    |
 | Agensi   | `GET /api/agency/`                                                                                | Login                                    |
 |          | `PUT /api/agency/`                                                                                | Founder                                  |

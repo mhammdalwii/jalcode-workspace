@@ -44,4 +44,7 @@ type InvoiceResponse struct {
 	Notes         string                `json:"notes"`
 	Items         []InvoiceItemResponse `json:"items"` // 🚀 ARRAY ITEM UNTUK FRONTEND
 	CreatedAt     time.Time             `json:"created_at"`
+	// Total pembayaran yang tercatat di kas, dan sisanya (0 bila sudah lunas).
+	PaidAmount      int64 `json:"paid_amount"`
+	RemainingAmount int64 `json:"remaining_amount"`
 }
