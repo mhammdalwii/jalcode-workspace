@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Pencil, Trash2, Printer, ReceiptText, Calendar, FileDown, Calculator } from "lucide-react";
+import { Pencil, Trash2, Printer, ReceiptText, Calendar, FileDown, Calculator, HandCoins } from "lucide-react";
 import { Invoice } from "@/types";
 import toast from "react-hot-toast";
 import { useReactToPrint } from "react-to-print"; // 🚀 IMPORT REACT-TO-PRINT
@@ -15,6 +15,8 @@ interface InvoiceTableProps {
   /** Hapus tagihan: khusus Founder. */
   canDelete?: boolean;
   onCalculateFee?: (invoice: Invoice) => void;
+  /** Catat uang masuk untuk invoice ini (menu Keuangan). */
+  onRecordPayment?: (invoice: Invoice) => void;
   /** Semua tagihan hasil filter (untuk ekspor CSV & jumlah total) saat `invoices` hanya satu halaman. */
   exportInvoices?: Invoice[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -31,7 +33,7 @@ const STATUS_LABELS: Record<string, string> = {
 /** Samakan kapitalisasi status (mis. "paid" → "Paid") hanya untuk tampilan. */
 const normalizeStatus = (status: string) => Object.keys(STATUS_LABELS).find((k) => k.toLowerCase() === (status || "").toLowerCase()) ?? status;
 
-export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canDelete = false, agencyProfile, onCalculateFee, exportInvoices }: InvoiceTableProps) {
+export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canDelete = false, agencyProfile, onCalculateFee, onRecordPayment, exportInvoices }: InvoiceTableProps) {
   const allInvoices = exportInvoices ?? invoices;
   const printRef = useRef<HTMLDivElement>(null);
   const [printingId, setPrintingId] = useState<number | null>(null);
@@ -133,7 +135,10 @@ export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canD
                       {formatDate(inv.due_date)}
                     </span>
                   </td>
-                  <td data-label="Nominal" className={`${table.td} whitespace-nowrap font-semibold tabular-nums sm:text-right text-slate-900`}>{rupiah(inv.amount)}</td>
+                  <td data-label="Nominal" className={`${table.td} whitespace-nowrap tabular-nums sm:text-right`}>
+                    <p className="font-semibold text-slate-900">{rupiah(inv.amount)}</p>
+                    {!!inv.paid_amount && inv.paid_amount > 0 && !!inv.remaining_amount && <p className="text-xs text-slate-500">Dibayar {rupiah(inv.paid_amount)} · sisa {rupiah(inv.remaining_amount)}</p>}
+                  </td>
                   <td data-label="Status" className={table.td}>
                     <Badge tone={statusTone(normalizeStatus(inv.status))} dot>
                       {STATUS_LABELS[normalizeStatus(inv.status)] ?? inv.status}
@@ -143,6 +148,7 @@ export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canD
                   {isAdmin && (
                     <td className={cn(table.td, table.actionsCell)}>
                       <div className={table.actions}>
+                        {onRecordPayment && (inv.remaining_amount ?? 0) > 0 && <IconButton icon={HandCoins} label="Catat pembayaran" tone="success" onClick={() => onRecordPayment(inv)} />}
                         {onCalculateFee && <IconButton icon={Calculator} label="Hitung profit sharing" tone="success" onClick={() => onCalculateFee(inv)} />}
                         <IconButton icon={Pencil} label="Edit tagihan" tone="primary" onClick={() => onEdit(inv)} />
                         {canDelete && <IconButton icon={Trash2} label="Hapus tagihan" tone="danger" onClick={() => setDeleteModalId(inv.id)} />}

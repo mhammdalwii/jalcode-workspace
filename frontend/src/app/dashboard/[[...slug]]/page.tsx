@@ -97,6 +97,8 @@ const TaskRecap = dynamic(() => import("@/components/dashboard/TaskRecap"), { lo
 const NotificationBell = dynamic(() => import("@/components/ui/NotificationBell"), { ssr: false });
 const DashboardOverview = dynamic(() => import("@/components/dashboard/DashboardOverview"), { loading: FeatureLoading });
 const SettingsView = dynamic(() => import("@/components/dashboard/SettingsView"), { loading: FeatureLoading });
+const FinanceView = dynamic(() => import("@/components/finance/FinanceView"), { loading: FeatureLoading });
+const InvoicePaymentModal = dynamic(() => import("@/components/finance/InvoicePaymentModal"), { ssr: false });
 const ProjectModal = dynamic(() => import("@/components/ui/ProjectModal"), { ssr: false });
 const ClientModal = dynamic(() => import("@/components/ui/ClientModal"), { ssr: false });
 const MenteeModal = dynamic(() => import("@/components/ui/MenteeModal"), { ssr: false });
@@ -622,6 +624,8 @@ export default function DashboardPage() {
     document.getElementById("workspace-scroll")?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const [paymentInvoice, setPaymentInvoice] = useState<Invoice | null>(null);
+
   const openProjectDetail = (p: Project) => {
     setSelectedProject(p);
     setIsDetailPanelOpen(true);
@@ -954,6 +958,29 @@ export default function DashboardPage() {
           </WorkspaceCard>
         );
 
+      case "finance":
+        if (role !== null && !isAdmin) {
+          return (
+            <WorkspaceCard>
+              <EmptyState icon={Lock} title="Khusus Admin & Founder" description="Data keuangan hanya dapat diakses oleh Admin dan Founder." />
+            </WorkspaceCard>
+          );
+        }
+        return (
+          <FinanceView
+            isFounder={isFounder}
+            projects={projects}
+            invoices={invoices}
+            teams={teams}
+            onInvoicesChanged={() => void mutateDashboard()}
+            onOpenInvoices={() => handleTabChange("invoices")}
+            onOpenProject={(projectId) => {
+              const p = projects.find((item) => item.id === projectId);
+              if (p) openProjectDetail(p);
+            }}
+          />
+        );
+
       case "invoices":
         if (role !== null && !isAdmin) {
           return (
@@ -981,6 +1008,7 @@ export default function DashboardPage() {
                 setSelectedInvoiceForFee(inv);
                 setIsFeeModalOpen(true);
               }}
+              onRecordPayment={setPaymentInvoice}
             />
             <Pagination currentPage={invoicePage.currentPage} totalPages={invoicePage.totalPages} totalItems={invoicePage.totalItems} startIndex={invoicePage.startIndex} endIndex={invoicePage.endIndex} onPageChange={changePage(invoicePage.setPage)} />
           </WorkspaceCard>
@@ -1332,6 +1360,9 @@ export default function DashboardPage() {
         />
       )}
       {isInvoiceModalOpen && <InvoiceModal isOpen onClose={() => setIsInvoiceModalOpen(false)} onSuccess={mutateDashboard} editData={editingInvoice} projects={projects} />}
+      {paymentInvoice && (
+        <InvoicePaymentModal invoice={paymentInvoice} invoices={invoices} projects={projects} teams={teams} onClose={() => setPaymentInvoice(null)} onSaved={() => void mutateDashboard()} />
+      )}
       {isFeeModalOpen && <FeeCalculatorModal isOpen readOnly={!isFounder} onClose={() => setIsFeeModalOpen(false)} invoice={selectedInvoiceForFee} project={projects.find((p) => p.id === selectedInvoiceForFee?.project_id)} />}
       {isPricelistModalOpen && <PricelistModal isOpen onClose={() => setIsPricelistModalOpen(false)} onSuccess={mutateDashboard} editData={editingPricelist} categories={categories} />}
       {isMeetingModalOpen && <MeetingModal isOpen onClose={() => setIsMeetingModalOpen(false)} project={null} teams={teams} onRefresh={fetchMeetings} editData={editingMeeting} />}

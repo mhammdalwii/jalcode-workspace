@@ -24,6 +24,10 @@ type ProfitSharing struct {
 	Member    TeamMember `json:"member" gorm:"foreignKey:MemberID"`
 	Amount    float64    `json:"amount"`
 	CreatedAt time.Time  `json:"created_at"`
+	// Pembayaran komisi ke anggota. TransactionID terisi bila pembayarannya dicatat di kas;
+	// kosong bila ditandai lunas tanpa catatan kas (mis. dibayar sebelum fitur keuangan ada).
+	PaidAt        *time.Time `json:"paid_at"`
+	TransactionID *uint      `json:"transaction_id" gorm:"index"`
 }
 
 type Invoice struct {

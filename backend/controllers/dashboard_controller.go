@@ -101,6 +101,7 @@ func GetDashboardInit(c *gin.Context) {
 
 	// Bersihkan Invoice
 	var cleanInvoices []gin.H
+	paidByInvoice := invoicePaidMap(config.DB)
 	for _, inv := range invoices {
 		clientName := "Klien Internal"
 		if inv.Project.ClientID != nil {
@@ -112,7 +113,8 @@ func GetDashboardInit(c *gin.Context) {
 			"project_title": inv.Project.Title, "client_name": clientName, "amount": inv.Amount,
 			"status": inv.Status, "issue_date": inv.IssueDate, "due_date": inv.DueDate,
 			"service_type": inv.ServiceType, "notes": inv.Notes, "items": inv.Items,
-			"created_at": inv.CreatedAt,
+			"created_at":  inv.CreatedAt,
+			"paid_amount": paidByInvoice[inv.ID], "remaining_amount": invoiceRemaining(inv, paidByInvoice[inv.ID]),
 		})
 	}
 

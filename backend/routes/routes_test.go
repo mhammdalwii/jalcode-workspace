@@ -25,6 +25,7 @@ func TestAllRoutesRegisterWithoutConflict(t *testing.T) {
 	SetupMeetingRoutes(r)
 	SetupNotificationRoutes(r)
 	SetupSignatureRoutes(r)
+	SetupFinanceRoutes(r)
 
 	want := map[string]bool{
 		"GET /api/tasks/:id/comments":                  false,
@@ -43,6 +44,10 @@ func TestAllRoutesRegisterWithoutConflict(t *testing.T) {
 		"GET /api/contents/:id/comments":               false,
 		"POST /api/contents/:id/comments":              false,
 		"DELETE /api/contents/:id/comments/:commentId": false,
+		"GET /api/finance/summary":                     false,
+		"POST /api/finance/transactions":               false,
+		"POST /api/finance/commissions/:id/pay":        false,
+		"POST /api/finance/transactions/:id/receipt":   false,
 	}
 	for _, rt := range r.Routes() {
 		key := rt.Method + " " + rt.Path

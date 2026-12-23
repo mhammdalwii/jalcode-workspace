@@ -41,6 +41,7 @@ func GetInvoices(c *gin.Context) {
 		return
 	}
 
+	paid := invoicePaidMap(config.DB)
 	var response []dto.InvoiceResponse
 	for _, inv := range invoices {
 		clientName := "-"
@@ -74,6 +75,9 @@ func GetInvoices(c *gin.Context) {
 			Notes:         inv.Notes,
 			Items:         itemsRes,
 			CreatedAt:     inv.CreatedAt,
+
+			PaidAmount:      paid[inv.ID],
+			RemainingAmount: invoiceRemaining(inv, paid[inv.ID]),
 		})
 	}
 
@@ -281,6 +285,14 @@ func SaveProfitSharing(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Komisi yang sudah dibayarkan tidak boleh dihitung ulang diam-diam
+	var paidCount int64
+	config.DB.Model(&models.ProfitSharing{}).Where("invoice_id = ? AND paid_at IS NOT NULL", invoiceID).Count(&paidCount)
+	if paidCount > 0 {
+		c.JSON(http.StatusConflict, gin.H{"error": "Sebagian komisi invoice ini sudah dibayar. Batalkan pembayarannya dulu di Keuangan → Komisi tim."})
 		return
 	}
 
