@@ -8,6 +8,7 @@ import { Button, Field, FormSection, IconButton, Modal, cn, inputClass } from "@
 import SignLinkDialog from "@/components/ui/SignLinkDialog";
 import IssuerSignatureNote from "@/components/ui/IssuerSignatureNote";
 import { createSignatureRequest, docProject, useMySignature, type SignatureRequest } from "@/utils/signatures";
+import { useCompany } from "@/utils/company";
 
 /** Aset standar SOP Jalcode; semuanya tercentang di awal, tinggal lepas yang tidak diserahkan. */
 const DEFAULT_ASSETS = ["Akses Akun Administrator (Dashboard)", "File Source Code (via Repository/ZIP)", "Dokumentasi / Panduan Penggunaan Sistem", "Akses Hosting & Domain"];
@@ -58,6 +59,7 @@ export default function BASTModal({ isOpen, onClose, project, isFounder, onReque
   };
 
   const { signature: mySignature } = useMySignature(isOpen && isFounder);
+  const company = useCompany();
   const [creating, setCreating] = useState(false);
   const [linkRequest, setLinkRequest] = useState<SignatureRequest | null>(null);
 
@@ -67,7 +69,7 @@ export default function BASTModal({ isOpen, onClose, project, isFounder, onReque
     setCreating(true);
     try {
       // issuer_id 0 = Founder (ditentukan backend)
-      const req = await createSignatureRequest(project.id, "bast", { project: docProject(project), bastData, doc_date: new Date().toISOString() }, 0);
+      const req = await createSignatureRequest(project.id, "bast", { project: docProject(project), bastData, doc_date: new Date().toISOString(), company }, 0);
       setLinkRequest(req);
       onRequested?.();
     } catch (err) {
@@ -168,7 +170,7 @@ export default function BASTModal({ isOpen, onClose, project, isFounder, onReque
           </div>
           <div className="flex-1 overflow-auto p-4 sm:p-6">
             <div className="light-scope mx-auto w-fit overflow-hidden rounded-sm bg-surface shadow-lg ring-1 ring-slate-200 [zoom:0.42] sm:[zoom:0.7] lg:[zoom:0.6] xl:[zoom:0.78]">
-              <BASTDocument ref={printRef} project={project} bastData={bastData} issuerSignature={isFounder ? mySignature : null} />
+              <BASTDocument ref={printRef} project={project} company={company} bastData={bastData} issuerSignature={isFounder ? mySignature : null} />
             </div>
           </div>
         </div>

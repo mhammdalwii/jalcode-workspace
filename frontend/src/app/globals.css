@@ -18,6 +18,14 @@
 
   --color-jalcode-dark: #0b1220;
 
+  /* Warna dokumen cetak (brand guide v1.0) — nilai tetap, tidak ikut tema gelap */
+  --color-doc-blue: #006eda;
+  --color-doc-yellow: #ffc20e;
+  --color-doc-navy: #0b1b33;
+  --color-doc-mist: #f2f6fb;
+  --color-doc-line: #d9e2ee;
+  --color-doc-muted: #5b6b82;
+
   /* Token semantik (nilainya ditukar di .dark) */
   --color-surface: #ffffff; /* kartu, panel, modal, input */
   --color-ink: #0f172a; /* elemen "tinta" kontras: chip aktif, tooltip, tombol gelap */
@@ -396,4 +404,21 @@
 }
 .dark *::-webkit-scrollbar-thumb {
   background-color: #334155;
+}
+
+/* Dokumen cetak bergaya brand guide: Poppins untuk isi, Unbounded untuk judul & angka penting, JetBrains Mono untuk label */
+.jc-doc {
+  font-family: var(--font-doc-body), ui-sans-serif, system-ui, sans-serif;
+  color: var(--color-doc-navy);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.jc-doc .doc-display {
+  font-family: var(--font-doc-display), var(--font-doc-body), sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.jc-doc .doc-mono {
+  font-family: var(--font-doc-mono), ui-monospace, monospace;
+  font-weight: 500;
 }

@@ -1,7 +1,7 @@
 import React, { forwardRef } from "react";
 import { Project } from "@/types";
-import Letterhead from "./Letterhead";
-import SignatureMark from "./SignatureMark";
+import DocumentShell, { DocLabel, DocSection, InfoBox, SignatureColumn, formatRupiah } from "./DocumentShell";
+import { DEFAULT_COMPANY, type CompanyInfo } from "@/utils/company";
 
 interface QuotationItem {
   description: string;
@@ -18,116 +18,89 @@ interface QuotationProps {
     description: string;
     tech: string;
     maintenance: number;
-    includesDomainHosting?: boolean; // TAMBAHAN: default true, matikan untuk proyek mobile/IoT/UI-UX
+    includesDomainHosting?: boolean; // default true, matikan untuk proyek mobile/IoT/UI-UX
   };
-  payment?: {
-    bankName: string; // TAMBAHAN
-    accountName: string; // TAMBAHAN — nama badan usaha, bukan nama pribadi
-    accountNumber: string;
-  };
+  /** Identitas perusahaan (kop, rekening, penanda tangan) dari Profil Agensi. */
+  company?: CompanyInfo;
   /** Tanda tangan penerbit (Founder) yang tersimpan. */
   issuerSignature?: string | null;
 }
 
-// TAMBAHAN: nilai default sementara sampai Jalcode punya rekening badan usaha.
-// Ganti default ini begitu rekening resmi tersedia, atau isi `payment` per-quotation dari data proyek.
-const DEFAULT_PAYMENT = {
-  bankName: "Bank BNI",
-  accountName: "Muhammad Alwi",
-  accountNumber: "1851048968",
-};
-
-const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project, items, scope, payment, issuerSignature }, ref) => {
+const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project, items, scope, company = DEFAULT_COMPANY, issuerSignature }, ref) => {
   const totalInvestasi = items.reduce((acc, curr) => acc + curr.cost, 0);
   const totalWaktu = items.reduce((acc, curr) => acc + (Number(curr.duration) || 0), 0);
 
   const todayDate = new Date();
   const tanggal = todayDate.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  const tahun = todayDate.getFullYear();
+  const docNumber = `PH/JC/${todayDate.getFullYear()}/${project.id.toString().padStart(4, "0")}`;
+  const validUntil = new Date(todayDate);
+  validUntil.setDate(validUntil.getDate() + 14);
 
-  const formatRupiah = (num: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(num);
-
-  // TAMBAHAN
   const includesDomainHosting = scope.includesDomainHosting ?? true;
-  const paymentInfo = payment ?? DEFAULT_PAYMENT;
+  const clientName = project.client?.name?.trim();
+  const clientCompany = project.client?.company?.trim();
 
   return (
-    <div ref={ref} className="bg-white text-black px-12 py-10 print:p-0 w-[210mm] min-h-[297mm] mx-auto text-[13px] leading-relaxed font-serif box-border relative">
-      <style>{`
-        @media print {
-          @page {
-            size: A4 portrait;
-            margin: 20mm 20mm;
-          }
-        }
-      `}</style>
-
-      <Letterhead />
-
-      {/* JUDUL SURAT & INFO */}
-      <div className="text-center mb-8">
-        <h2 className="text-xl font-bold underline underline-offset-4 uppercase tracking-wider">PENAWARAN HARGA (QUOTATION)</h2>
-        <div className="flex justify-center items-center gap-4 text-xs mt-1 text-gray-700 font-sans">
-          <p>
-            No: PH/JC/{tahun}/{project.id.toString().padStart(4, "0")}
-          </p>
-          <span className="text-gray-300">|</span>
-          <p>Tanggal: {tanggal}</p>
-        </div>
-      </div>
-
-      {/* KEPADA YTH & PARAGRAF PEMBUKA */}
-      <div className="mb-6">
-        <p className="font-bold text-gray-800 text-xs uppercase mb-1">Kepada Yth,</p>
-        <p className="text-md font-bold text-gray-900">{project.client?.name || "................................"}</p>
-        <p className="text-sm text-gray-700">{project.client?.company || "Instansi / Perusahaan"}</p>
-        <p className="text-xs text-gray-600 mt-2">
-          <strong>Perihal:</strong> Penawaran Pengembangan {project.title}
+    <DocumentShell
+      ref={ref}
+      company={company}
+      label="penawaran harga"
+      title="Quotation"
+      docNumber={docNumber}
+      meta={[
+        { label: "Nomor", value: docNumber },
+        { label: "Tanggal", value: tanggal },
+        { label: "Berlaku s.d.", value: validUntil.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) },
+      ]}
+    >
+      <div className="mb-5">
+        <DocLabel className="mb-1">Kepada Yth.</DocLabel>
+        <p className="text-[13px] font-semibold leading-snug text-doc-navy">{clientName || "................................"}</p>
+        {clientCompany && clientCompany !== clientName && <p className="text-doc-muted">{clientCompany}</p>}
+        {project.client?.address?.trim() && <p className="text-doc-muted">{project.client.address}</p>}
+        <p className="mt-2.5">
+          <span className="font-semibold">Perihal:</span> Penawaran Pengembangan {project.title}
         </p>
       </div>
 
-      <p className="mb-6 text-justify">
-        Menindaklanjuti diskusi kita sebelumnya, Jalcode siap membantu mendigitalisasi dan meningkatkan efisiensi operasional <strong>{project.client?.company || "perusahaan Anda"}</strong>. Berikut adalah rincian penawaran pengembangan
-        sistem yang telah disesuaikan dengan kebutuhan Anda:
+      <p className="mb-5 text-justify">
+        Menindaklanjuti diskusi kita sebelumnya, {company.legalName} siap membantu mendigitalisasi dan meningkatkan efisiensi operasional <strong>{clientCompany || "perusahaan Anda"}</strong>. Berikut adalah rincian penawaran
+        pengembangan sistem yang telah disesuaikan dengan kebutuhan Anda:
       </p>
 
-      <div className="mb-8">
-        <h3 className="font-bold bg-blue-50 px-2 py-1 border-l-4 border-blue-600 mb-3 text-sm uppercase tracking-wider">1. Rincian Pekerjaan & Investasi</h3>
-        <table className="w-full border-collapse border border-gray-300 text-xs">
+      <DocSection number="01" title="Rincian Pekerjaan & Investasi">
+        <table className="w-full border-collapse text-[11px]">
           <thead>
-            <tr className="bg-gray-100 text-left">
-              <th className="p-2.5 border border-gray-300 w-32">Pekerjaan</th>
-              <th className="p-2.5 border border-gray-300">Spesifikasi Fitur</th>
-              <th className="p-2.5 border border-gray-300 text-center w-16">Waktu</th>
-              <th className="p-2.5 border border-gray-300 text-right w-28">Biaya (IDR)</th>
+            <tr className="bg-doc-blue text-left text-white">
+              <th className="w-32 px-2.5 py-2 font-semibold">Pekerjaan</th>
+              <th className="px-2.5 py-2 font-semibold">Spesifikasi Fitur</th>
+              <th className="w-16 px-2.5 py-2 text-center font-semibold">Waktu</th>
+              <th className="w-28 px-2.5 py-2 text-right font-semibold">Biaya (IDR)</th>
             </tr>
           </thead>
           <tbody>
             {items.map((item, idx) => (
-              <tr key={idx} className="break-inside-avoid">
-                <td className="p-2.5 border border-gray-300 font-bold align-top">{item.description}</td>
-                <td className="p-2.5 border border-gray-300 text-justify align-top whitespace-pre-line leading-relaxed">{item.features || "-"}</td>
-                <td className="p-2.5 border border-gray-300 text-center align-top whitespace-nowrap">{item.duration} Hari</td>
-                <td className="p-2.5 border border-gray-300 text-right font-mono align-top font-semibold">{formatRupiah(item.cost)}</td>
+              <tr key={idx} className="break-inside-avoid border-b border-doc-line align-top">
+                <td className="px-2.5 py-2 font-semibold text-doc-navy">{item.description}</td>
+                <td className="whitespace-pre-line px-2.5 py-2 text-justify leading-relaxed">{item.features || "-"}</td>
+                <td className="whitespace-nowrap px-2.5 py-2 text-center">{item.duration} Hari</td>
+                <td className="whitespace-nowrap px-2.5 py-2 text-right font-semibold">{formatRupiah(item.cost)}</td>
               </tr>
             ))}
-            <tr className="bg-blue-600 text-white font-bold break-inside-avoid">
-              <td colSpan={2} className="p-2.5 border border-blue-700 text-right uppercase tracking-wider">
-                TOTAL ESTIMASI
+            <tr className="break-inside-avoid bg-doc-navy text-white">
+              <td colSpan={2} className="doc-mono px-2.5 py-2.5 text-right text-[9.5px] uppercase tracking-[0.14em]">
+                Total Estimasi
               </td>
-              <td className="p-2.5 border border-blue-700 text-center">{totalWaktu} Hari</td>
-              <td className="p-2.5 border border-blue-700 text-right">{formatRupiah(totalInvestasi)}</td>
+              <td className="whitespace-nowrap px-2.5 py-2.5 text-center font-semibold">{totalWaktu} Hari</td>
+              <td className="doc-display whitespace-nowrap px-2.5 py-2.5 text-right text-[12.5px] text-doc-yellow">{formatRupiah(totalInvestasi)}</td>
             </tr>
           </tbody>
         </table>
-        {/* TAMBAHAN: baris ini kini kondisional, hanya tampil untuk proyek yang benar-benar butuh domain & hosting */}
-        {includesDomainHosting && <p className="mt-2 text-xs text-gray-500 italic">* Biaya di atas sudah termasuk biaya sewa domain & server untuk tahun pertama</p>}
-      </div>
+        {includesDomainHosting && <p className="mt-2 text-[10.5px] italic text-doc-muted">* Biaya di atas sudah termasuk biaya sewa domain & server untuk tahun pertama</p>}
+      </DocSection>
 
-      {/* 2. FASILITAS TAMBAHAN */}
-      <div className="mb-8 break-inside-avoid">
-        <h3 className="font-bold bg-blue-50 px-2 py-1 border-l-4 border-blue-600 mb-3 text-sm uppercase tracking-wider">2. Fasilitas Tambahan (Termasuk Biaya)</h3>
-        <ul className="list-disc ml-6 space-y-1.5 text-sm">
+      <DocSection number="02" title="Fasilitas Tambahan (Termasuk Biaya)" className="break-inside-avoid">
+        <ul className="ml-5 list-disc space-y-1 marker:text-doc-blue">
           <li>
             Penyerahan <strong>Source Code</strong> penuh setelah pelunasan.
           </li>
@@ -136,12 +109,10 @@ const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project,
           </li>
           <li>Panduan penggunaan sistem (User Manual).</li>
         </ul>
-      </div>
+      </DocSection>
 
-      {/* 3. KETENTUAN PEMBAYARAN */}
-      <div className="mb-8 break-inside-avoid">
-        <h3 className="font-bold bg-blue-50 px-2 py-1 border-l-4 border-blue-600 mb-3 text-sm uppercase tracking-wider">3. Ketentuan Pembayaran</h3>
-        <ul className="list-disc ml-6 space-y-1.5 text-sm">
+      <DocSection number="03" title="Ketentuan Pembayaran" className="break-inside-avoid">
+        <ul className="ml-5 list-disc space-y-1 marker:text-doc-blue">
           <li>
             <strong>Termin I (DP 40%):</strong> Untuk memulai pekerjaan desain (Setelah SPK ditandatangani).
           </li>
@@ -152,30 +123,25 @@ const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project,
             <strong>Termin III (20%):</strong> Pelunasan sebelum sistem diluncurkan (Go-Live).
           </li>
         </ul>
-        {/* TAMBAHAN: rekening atas nama badan usaha, bukan pribadi — lihat DEFAULT_PAYMENT di atas untuk mengisi data asli */}
-        <p className="mt-3 text-sm font-semibold">
-          Rekening Pembayaran: {paymentInfo.bankName} a/n {paymentInfo.accountName} ({paymentInfo.accountNumber})
-        </p>
-      </div>
+        <InfoBox className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+          <DocLabel>Rekening pembayaran</DocLabel>
+          <p className="font-semibold text-doc-navy">
+            {company.bankName} · <span className="doc-mono">{company.bankAccountNumber}</span> · a/n {company.bankAccountName}
+          </p>
+        </InfoBox>
+      </DocSection>
 
-      {/* PENUTUP & TTD */}
-      <div className="break-inside-avoid mt-8">
-        <p className="mb-8 text-justify text-sm">
-          Penawaran ini berlaku selama <strong>14 hari</strong>. Jika rincian di atas sudah sesuai, kita dapat melangkah ke tahap penandatanganan Surat Perjanjian Kerja (SPK). Terima kasih atas kepercayaannya terhadap tim Jalcode.
+      <div className="break-inside-avoid">
+        <p className="mb-3 text-justify">
+          Penawaran ini berlaku selama <strong>14 hari</strong>. Jika rincian di atas sudah sesuai, kita dapat melangkah ke tahap penandatanganan Surat Perjanjian Kerja (SPK). Terima kasih atas kepercayaan Anda kepada {company.legalName}.
         </p>
-
-        <div className="flex justify-end pr-12">
-          <div className="text-center">
-            <p className={issuerSignature ? "mb-2" : "mb-20"}>Hormat kami,</p>
-            {issuerSignature && <SignatureMark image={issuerSignature} alt="Tanda Tangan Muhammad Alwi" />}
-            <div className="relative inline-block">
-              <p className="font-bold text-md underline uppercase">MUHAMMAD ALWI</p>
-              <p className="text-xs uppercase tracking-widest text-gray-500 mt-1">Founder Jalcode</p>
-            </div>
+        <div className="flex justify-end">
+          <div className="w-1/2">
+            <SignatureColumn heading="Hormat kami" image={issuerSignature} alt={`Tanda Tangan ${company.director}`} name={company.director} role={`${company.directorTitle}, ${company.legalName}`} />
           </div>
         </div>
       </div>
-    </div>
+    </DocumentShell>
   );
 });
 

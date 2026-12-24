@@ -7,6 +7,7 @@ import (
 	"jalcode-api/models"
 	"jalcode-api/utils"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -24,26 +25,20 @@ func GetAgencyProfile(c *gin.Context) {
 	if err := config.DB.First(&profile).Error; err != nil {
 		// Jika belum ada data di database, kirim data default via DTO
 		defaultProfile := dto.AgencyProfileResponse{
-			Name:    "Muhammad Alwi",
-			Company: "Jalcode Agency",
-			Email:   "hello@jalcode.com",
-			Phone:   "-",
+			Name:      "Muhammad Alwi",
+			Company:   "PT Jalcode Solusi Digital",
+			Email:     "jalcodeid@gmail.com",
+			Phone:     "0888-0420-7761",
+			Title:     "Direktur",
+			Address:   "Jl. Mannuruki No.13B Blok D3, Tamalate, Makassar 90223",
+			Website:   "jalcode.id",
+			Instagram: "@jalcode.id",
 		}
 		c.JSON(http.StatusOK, gin.H{"data": defaultProfile})
 		return
 	}
 
-	// Mapping ke DTO Response
-	response := dto.AgencyProfileResponse{
-		ID:      profile.ID,
-		Name:    profile.Name,
-		Company: profile.Company,
-		Email:   profile.Email,
-		Phone:   profile.Phone,
-		Logo:    profile.Logo,
-	}
-
-	c.JSON(http.StatusOK, gin.H{"data": response})
+	c.JSON(http.StatusOK, gin.H{"data": agencyResponse(profile)})
 }
 
 // @Summary Update profil agensi
@@ -66,30 +61,57 @@ func UpdateAgencyProfile(c *gin.Context) {
 	result := config.DB.First(&profile)
 
 	// Update data dari Request
-	profile.Name = req.Name
-	profile.Company = req.Company
-	profile.Email = req.Email
-	profile.Phone = req.Phone
+	profile.Name = strings.TrimSpace(req.Name)
+	profile.Company = strings.TrimSpace(req.Company)
+	profile.Email = strings.TrimSpace(req.Email)
+	profile.Phone = strings.TrimSpace(req.Phone)
 	profile.Logo = req.Logo
+	profile.Title = strings.TrimSpace(req.Title)
+	profile.Address = strings.TrimSpace(req.Address)
+	profile.Website = strings.TrimSpace(req.Website)
+	profile.Instagram = strings.TrimSpace(req.Instagram)
+	profile.NIB = strings.TrimSpace(req.NIB)
+	profile.NPWP = strings.TrimSpace(req.NPWP)
+	profile.AHU = strings.TrimSpace(req.AHU)
+	profile.BankName = strings.TrimSpace(req.BankName)
+	profile.BankAccountName = strings.TrimSpace(req.BankAccountName)
+	profile.BankAccountNumber = strings.TrimSpace(req.BankAccountNumber)
 
+	var saveErr error
 	if result.Error != nil {
 		// Buat baru jika belum ada record sama sekali
-		config.DB.Create(&profile)
+		saveErr = config.DB.Create(&profile).Error
 	} else {
 		// Simpan perubahan jika sudah ada
-		config.DB.Save(&profile)
+		saveErr = config.DB.Save(&profile).Error
 	}
-
-	// Format response keluar
-	response := dto.AgencyProfileResponse{
-		ID:      profile.ID,
-		Name:    profile.Name,
-		Company: profile.Company,
-		Email:   profile.Email,
-		Phone:   profile.Phone,
-		Logo:    profile.Logo,
+	if saveErr != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan profil agensi"})
+		return
 	}
+	response := agencyResponse(profile)
 
 	utils.LogActivity(middleware.CurrentUserID(c), "Mengubah profil agensi", "Nama, kontak, atau logo di dokumen")
 	c.JSON(http.StatusOK, gin.H{"message": "Profil agensi berhasil diperbarui", "data": response})
+}
+
+func agencyResponse(p models.AgencyProfile) dto.AgencyProfileResponse {
+	return dto.AgencyProfileResponse{
+		ID:                p.ID,
+		Name:              p.Name,
+		Company:           p.Company,
+		Email:             p.Email,
+		Phone:             p.Phone,
+		Logo:              p.Logo,
+		Title:             p.Title,
+		Address:           p.Address,
+		Website:           p.Website,
+		Instagram:         p.Instagram,
+		NIB:               p.NIB,
+		NPWP:              p.NPWP,
+		AHU:               p.AHU,
+		BankName:          p.BankName,
+		BankAccountName:   p.BankAccountName,
+		BankAccountNumber: p.BankAccountNumber,
+	}
 }

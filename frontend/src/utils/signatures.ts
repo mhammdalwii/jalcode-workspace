@@ -2,6 +2,7 @@ import useSWR from "swr";
 import type { Client, Project } from "@/types";
 import type { BadgeTone } from "@/components/ui/kit";
 import { fetchWithAuth } from "@/utils/fetchApi";
+import type { CompanyInfo } from "@/utils/company";
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -33,8 +34,9 @@ export interface DocPerson {
   role: string;
 }
 
-export type SPKPayload = { project: DocProject; spkData: SPKData; pj: DocPerson | null; doc_date: string };
-export type BASTPayload = { project: DocProject; bastData: BASTData; doc_date: string };
+/** `company`: identitas perusahaan saat link dibuat; kosong pada dokumen lama (sebelum berstatus PT). */
+export type SPKPayload = { project: DocProject; spkData: SPKData; pj: DocPerson | null; doc_date: string; company?: CompanyInfo };
+export type BASTPayload = { project: DocProject; bastData: BASTData; doc_date: string; company?: CompanyInfo };
 export type SignPayload = SPKPayload | BASTPayload;
 
 /** Data tanda tangan yang sama-sama dipakai tampilan internal dan halaman publik klien. */
