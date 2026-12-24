@@ -2,6 +2,7 @@ import { forwardRef } from "react";
 import SPKDocument from "./SPKDocument";
 import BASTDocument from "./BASTDocument";
 import type { BASTPayload, SignatureDocFields, SPKPayload } from "@/utils/signatures";
+import { LEGACY_COMPANY } from "@/utils/company";
 
 interface SignedDocumentProps {
   doc: SignatureDocFields;
@@ -23,10 +24,10 @@ const SignedDocument = forwardRef<HTMLDivElement, SignedDocumentProps>(({ doc, d
 
   if (doc.doc_type === "spk") {
     const p = doc.payload as SPKPayload;
-    return <SPKDocument ref={ref} project={p.project} spkData={p.spkData} pj={p.pj} docDate={p.doc_date} {...common} />;
+    return <SPKDocument ref={ref} project={p.project} company={p.company ?? LEGACY_COMPANY} spkData={p.spkData} pj={p.pj} docDate={p.doc_date} {...common} />;
   }
   const p = doc.payload as BASTPayload;
-  return <BASTDocument ref={ref} project={p.project} bastData={p.bastData} docDate={p.doc_date} {...common} />;
+  return <BASTDocument ref={ref} project={p.project} company={p.company ?? LEGACY_COMPANY} bastData={p.bastData} docDate={p.doc_date} {...common} />;
 });
 
 SignedDocument.displayName = "SignedDocument";

@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, forwardRef } from "react";
-import { Save, Lock, LogOut, Building, ShieldCheck, Upload, EyeOff, Eye, Info, ListTree, Plus, Trash2, Tag, PenLine, type LucideIcon } from "lucide-react";
+import { useState, useEffect, forwardRef } from "react";
+import { Save, Lock, LogOut, Building, ShieldCheck, EyeOff, Eye, Info, ListTree, Plus, Trash2, Tag, PenLine, type LucideIcon } from "lucide-react";
 import toast from "react-hot-toast";
 
 // IMPORT ZOD & REACT-HOOK-FORM
@@ -11,6 +11,8 @@ import { clearSessionAndRedirect, fetchWithAuth, storeSessionTokens } from "@/ut
 import { isAdminOrFounder } from "@/utils/auth";
 import { Category } from "@/types";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import { mutate } from "swr";
+import { AGENCY_KEY, type AgencyProfileData } from "@/utils/company";
 import MySignatureSettings from "@/components/dashboard/MySignatureSettings";
 import { Button, IconButton, Field, Badge, EmptyState, inputClass, cn } from "@/components/ui/kit";
 
@@ -43,6 +45,24 @@ const TABS: { id: SubTab; label: string; icon: LucideIcon }[] = [
 ];
 
 /** Kartu pengaturan dua kolom: judul/deskripsi di kiri, form di kanan (lg). */
+function FieldGroup({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="text-sm font-semibold text-slate-900">{title}</p>
+      {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
+      <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
+    </div>
+  );
+}
+
+function ProfileInput({ id, label, ...props }: { id: string; label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <Field label={label} htmlFor={id}>
+      <input id={id} type="text" {...props} className={inputClass()} />
+    </Field>
+  );
+}
+
 function SettingsCard({ title, description, aside, children, footer }: { title: string; description: string; aside?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200/70 bg-surface shadow-sm">
@@ -81,15 +101,25 @@ export default function SettingsView({ onSuccess, canEditAgency = false }: Setti
   const [activeSubTab, setActiveSubTab] = useState<SubTab>("profile");
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [profileData, setProfileData] = useState({
+  const [profileData, setProfileData] = useState<Required<Omit<AgencyProfileData, "id">>>({
     name: "Muhammad Alwi",
     email: "jalcodeid@gmail.com",
-    company: "Jalcode Agency",
-    phone: "08804207761",
-    logo: "/logo/logoRemove.png",
+    company: "PT Jalcode Solusi Digital",
+    phone: "0888-0420-7761",
+    logo: "",
+    title: "Direktur",
+    address: "",
+    website: "",
+    instagram: "",
+    nib: "",
+    npwp: "",
+    ahu: "",
+    bank_name: "",
+    bank_account_name: "",
+    bank_account_number: "",
   });
+  const setProfileField = (key: keyof typeof profileData) => (e: React.ChangeEvent<HTMLInputElement>) => setProfileData((prev) => ({ ...prev, [key]: e.target.value }));
 
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
@@ -131,7 +161,8 @@ export default function SettingsView({ onSuccess, canEditAgency = false }: Setti
       try {
         const resAgency = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/agency/`);
         const resultAgency = await resAgency.json();
-        if (resultAgency.data) setProfileData(resultAgency.data);
+        // Kolom yang belum ada di respons (null/undefined) dijadikan string kosong agar input tetap terkontrol
+        if (resultAgency.data) setProfileData((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(resultAgency.data).filter(([, v]) => typeof v === "string")) }));
 
         const resDashboard = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/dashboard-utama`);
         const resultDashboard = await resDashboard.json();
@@ -143,24 +174,17 @@ export default function SettingsView({ onSuccess, canEditAgency = false }: Setti
     fetchInitData();
   }, []);
 
-  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) return toast.error("Ukuran foto maksimal 2MB!");
-      const reader = new FileReader();
-      reader.onloadend = () => setProfileData({ ...profileData, logo: reader.result as string });
-      reader.readAsDataURL(file);
-    }
-  };
-
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEditAgency) return toast.error("Hanya Founder yang dapat mengubah profil agensi");
+    const bankFields = [profileData.bank_name, profileData.bank_account_name, profileData.bank_account_number].map((v) => v.trim());
+    if (bankFields.some(Boolean) && !bankFields.every(Boolean)) return toast.error("Lengkapi nama bank, nomor rekening, dan atas nama — atau kosongkan ketiganya");
     setIsSubmittingProfile(true);
     try {
       const res = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/agency/`, { method: "PUT", body: JSON.stringify(profileData) });
       if (res.ok) {
-        toast.success("Profil berhasil disimpan ke Database!");
+        toast.success("Profil agensi tersimpan");
+        mutate(AGENCY_KEY);
         onSuccess();
       } else throw new Error("Gagal menyimpan");
     } catch {
@@ -266,33 +290,19 @@ export default function SettingsView({ onSuccess, canEditAgency = false }: Setti
 
         {activeSubTab === "profile" && (
           <form onSubmit={handleSaveProfile} className="animate-in space-y-5">
-            <SettingsCard title="Logo agensi" description="Logo tampil di Invoice dan dokumen. Disarankan rasio kotak (1:1), maksimal 2MB." aside={profileReadOnlyBadge}>
+            <SettingsCard title="Logo dokumen" description="Semua dokumen cetak (Invoice, Quotation, SPK, BAST) memakai logo resmi sesuai brand guide." aside={profileReadOnlyBadge}>
               <div className="flex items-center gap-5">
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={profileData.logo || "/logo/logoRemove.png"} alt="Logo" className="h-full w-full object-contain" />
-                </div>
-                <div>
-                  <input type="file" accept="image/*" ref={fileInputRef} onChange={handleLogoChange} className="hidden" disabled={!canEditAgency} />
-                  {canEditAgency ? (
-                    <>
-                      <Button variant="secondary" icon={Upload} onClick={() => fileInputRef.current?.click()}>
-                        Pilih Logo Baru
-                      </Button>
-                      <p className="mt-2 text-xs text-slate-500">PNG, JPG, atau SVG — maks. 2MB.</p>
-                    </>
-                  ) : (
-                    <p className="flex items-center gap-2 text-sm text-slate-500">
-                      <Info size={14} /> Hanya Founder yang dapat mengubah logo.
-                    </p>
-                  )}
-                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/logo/jalcode-horizontal-warna.svg" alt="Logo resmi Jalcode" className="h-14 w-auto" />
+                <p className="flex items-center gap-2 text-sm text-slate-500">
+                  <Info size={14} className="shrink-0" /> Logo tidak diunggah dari sini agar selalu sesuai brand guide.
+                </p>
               </div>
             </SettingsCard>
 
             <SettingsCard
               title="Profil agensi"
-              description="Perbarui informasi dasar perusahaan yang akan tampil di Invoice."
+              description="Data ini dipakai di kop surat, SPK, BAST, Quotation, dan Invoice."
               footer={
                 canEditAgency && (
                   <Button type="submit" icon={Save} loading={isSubmittingProfile}>
@@ -301,19 +311,29 @@ export default function SettingsView({ onSuccess, canEditAgency = false }: Setti
                 )
               }
             >
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Nama Founder / CEO" htmlFor="set-name">
-                  <input id="set-name" type="text" value={profileData.name} onChange={(e) => setProfileData({ ...profileData, name: e.target.value })} disabled={!canEditAgency} className={inputClass()} />
-                </Field>
-                <Field label="Nama Agensi / Perusahaan" htmlFor="set-company">
-                  <input id="set-company" type="text" value={profileData.company} onChange={(e) => setProfileData({ ...profileData, company: e.target.value })} disabled={!canEditAgency} className={inputClass()} />
-                </Field>
-                <Field label="Email kontak" htmlFor="set-email">
-                  <input id="set-email" type="email" value={profileData.email} onChange={(e) => setProfileData({ ...profileData, email: e.target.value })} disabled={!canEditAgency} className={inputClass()} />
-                </Field>
-                <Field label="Nomor WhatsApp / Telepon" htmlFor="set-phone">
-                  <input id="set-phone" type="text" inputMode="tel" value={profileData.phone} onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })} disabled={!canEditAgency} className={inputClass()} />
-                </Field>
+              <div className="space-y-6">
+                <FieldGroup title="Identitas perusahaan">
+                  <ProfileInput id="set-company" label="Nama badan usaha" value={profileData.company} onChange={setProfileField("company")} disabled={!canEditAgency} placeholder="PT Jalcode Solusi Digital" />
+                  <ProfileInput id="set-address" label="Alamat kantor" value={profileData.address} onChange={setProfileField("address")} disabled={!canEditAgency} placeholder="Jl. Mannuruki No.13B Blok D3, Tamalate, Makassar 90223" />
+                  <ProfileInput id="set-name" label="Nama penanda tangan" value={profileData.name} onChange={setProfileField("name")} disabled={!canEditAgency} placeholder="Muhammad Alwi" />
+                  <ProfileInput id="set-title" label="Jabatan penanda tangan" value={profileData.title} onChange={setProfileField("title")} disabled={!canEditAgency} placeholder="Direktur" />
+                </FieldGroup>
+                <FieldGroup title="Kontak" hint="Tampil di kop surat semua dokumen.">
+                  <ProfileInput id="set-phone" label="WhatsApp / telepon" inputMode="tel" value={profileData.phone} onChange={setProfileField("phone")} disabled={!canEditAgency} placeholder="0888-0420-7761" />
+                  <ProfileInput id="set-email" label="Email" type="email" value={profileData.email} onChange={setProfileField("email")} disabled={!canEditAgency} />
+                  <ProfileInput id="set-website" label="Website" value={profileData.website} onChange={setProfileField("website")} disabled={!canEditAgency} placeholder="jalcode.id" />
+                  <ProfileInput id="set-instagram" label="Instagram" value={profileData.instagram} onChange={setProfileField("instagram")} disabled={!canEditAgency} placeholder="@jalcode.id" />
+                </FieldGroup>
+                <FieldGroup title="Legalitas" hint="Kosongkan bila belum ada — barisnya tidak akan dicetak.">
+                  <ProfileInput id="set-nib" label="NIB" value={profileData.nib} onChange={setProfileField("nib")} disabled={!canEditAgency} />
+                  <ProfileInput id="set-npwp" label="NPWP perusahaan" value={profileData.npwp} onChange={setProfileField("npwp")} disabled={!canEditAgency} />
+                  <ProfileInput id="set-ahu" label="No. SK Kemenkumham (AHU)" value={profileData.ahu} onChange={setProfileField("ahu")} disabled={!canEditAgency} />
+                </FieldGroup>
+                <FieldGroup title="Rekening pembayaran" hint="Dipakai di Invoice dan Quotation. Bila kosong, dokumen memakai rekening BNI lama.">
+                  <ProfileInput id="set-bank" label="Nama bank" value={profileData.bank_name} onChange={setProfileField("bank_name")} disabled={!canEditAgency} placeholder="Bank Mandiri" />
+                  <ProfileInput id="set-bank-number" label="Nomor rekening" inputMode="numeric" value={profileData.bank_account_number} onChange={setProfileField("bank_account_number")} disabled={!canEditAgency} />
+                  <ProfileInput id="set-bank-holder" label="Atas nama" value={profileData.bank_account_name} onChange={setProfileField("bank_account_name")} disabled={!canEditAgency} placeholder="PT Jalcode Solusi Digital" />
+                </FieldGroup>
               </div>
             </SettingsCard>
           </form>

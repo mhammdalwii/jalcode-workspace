@@ -5,6 +5,7 @@ import QuotationDocument from "@/components/pdf/QuotationDocument";
 import CurrencyInput from "@/components/ui/CurrencyInput";
 import { Project } from "@/types";
 import { useMySignature } from "@/utils/signatures";
+import { useCompany } from "@/utils/company";
 import { Button, Field, FormSection, IconButton, Modal, cn, inputClass, rupiah, textareaClass } from "@/components/ui/kit";
 
 interface QuotationModalProps {
@@ -17,6 +18,7 @@ interface QuotationModalProps {
 
 export default function QuotationModal({ isOpen, onClose, project, isFounder = false }: QuotationModalProps) {
   const { signature: mySignature } = useMySignature(isOpen && isFounder);
+  const company = useCompany();
   const printRef = useRef<HTMLDivElement>(null);
   const handlePrint = useReactToPrint({
     contentRef: printRef,
@@ -184,7 +186,7 @@ export default function QuotationModal({ isOpen, onClose, project, isFounder = f
           </div>
           <div className="flex-1 overflow-auto p-4 sm:p-6">
             <div className="light-scope mx-auto w-fit overflow-hidden rounded-sm bg-surface shadow-lg ring-1 ring-slate-200 [zoom:0.42] sm:[zoom:0.7] lg:[zoom:0.6] xl:[zoom:0.78]">
-              <QuotationDocument ref={printRef} project={project} items={items} scope={scope} issuerSignature={isFounder ? mySignature : null} />
+              <QuotationDocument ref={printRef} project={project} company={company} items={items} scope={scope} issuerSignature={isFounder ? mySignature : null} />
             </div>
           </div>
         </div>

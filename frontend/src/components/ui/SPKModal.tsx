@@ -9,6 +9,7 @@ import { Button, Field, FormSection, Modal, cn, inputClass, selectClass } from "
 import SignLinkDialog from "@/components/ui/SignLinkDialog";
 import IssuerSignatureNote from "@/components/ui/IssuerSignatureNote";
 import { createSignatureRequest, docProject, useMySignature, type SignatureRequest } from "@/utils/signatures";
+import { useCompany } from "@/utils/company";
 
 interface SPKModalProps {
   isOpen: boolean;
@@ -43,6 +44,7 @@ export default function SPKModal({ isOpen, onClose, project, currentUserId, isFo
 
   const teamMembers = project?.team_members || [];
   const { signature: mySignature } = useMySignature(isOpen);
+  const company = useCompany();
   const [creating, setCreating] = useState(false);
   const [linkRequest, setLinkRequest] = useState<SignatureRequest | null>(null);
 
@@ -72,7 +74,7 @@ export default function SPKModal({ isOpen, onClose, project, currentUserId, isFo
       const req = await createSignatureRequest(
         project.id,
         "spk",
-        { project: docProject(project), spkData, pj: selectedPj ? { id: selectedPj.id, name: selectedPj.name, role: selectedPj.role } : null, doc_date: new Date().toISOString() },
+        { project: docProject(project), spkData, pj: selectedPj ? { id: selectedPj.id, name: selectedPj.name, role: selectedPj.role } : null, doc_date: new Date().toISOString(), company },
         selectedPjId,
       );
       setLinkRequest(req);
@@ -168,7 +170,7 @@ export default function SPKModal({ isOpen, onClose, project, currentUserId, isFo
           </div>
           <div className="flex-1 overflow-auto p-4 sm:p-6">
             <div className="light-scope mx-auto w-fit overflow-hidden rounded-sm bg-surface shadow-lg ring-1 ring-slate-200 [zoom:0.42] sm:[zoom:0.7] lg:[zoom:0.6] xl:[zoom:0.78]">
-              <SPKDocument ref={printRef} project={project} spkData={spkData} pj={selectedPj} issuerSignature={isIssuer ? mySignature : null} />
+              <SPKDocument ref={printRef} project={project} company={company} spkData={spkData} pj={selectedPj} issuerSignature={isIssuer ? mySignature : null} />
             </div>
           </div>
         </div>
