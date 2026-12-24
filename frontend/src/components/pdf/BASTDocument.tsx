@@ -29,7 +29,7 @@ const BLANK = "................................";
 function Statement({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <div className="flex break-inside-avoid gap-3">
-      <span className="doc-mono mt-[3px] w-5 shrink-0 text-[9.5px] text-doc-blue">{n.toString().padStart(2, "0")}</span>
+      <span className="doc-mono mt-[3px] w-5 shrink-0 text-[9.5px] text-doc-muted">{n.toString().padStart(2, "0")}</span>
       <div className="flex-1 text-justify">
         <p className="font-semibold text-doc-navy">{title}</p>
         {children}
@@ -75,7 +75,7 @@ const BASTDocument = forwardRef<HTMLDivElement, BASTProps>(({ project, company =
 
       <div className="mb-5 grid grid-cols-2 gap-3">
         <InfoBox>
-          <DocLabel className="mb-1 text-doc-blue">Pihak Kesatu · Pelaksana</DocLabel>
+          <DocLabel className="mb-1">Pihak Kesatu · Pelaksana</DocLabel>
           <p className="font-semibold text-doc-navy">{company.director}</p>
           <p className="text-[11px] text-doc-muted">
             {company.directorTitle}, {company.legalName}
@@ -85,7 +85,7 @@ const BASTDocument = forwardRef<HTMLDivElement, BASTProps>(({ project, company =
           </p>
         </InfoBox>
         <InfoBox>
-          <DocLabel className="mb-1 text-doc-blue">Pihak Kedua · Klien</DocLabel>
+          <DocLabel className="mb-1">Pihak Kedua · Klien</DocLabel>
           <p className="font-semibold text-doc-navy">{clientName}</p>
           <p className="text-[11px] text-doc-muted">{clientCompany ? `Representatif ${clientCompany}` : "Klien"}</p>
           <p className="mt-1 text-[11.5px]">
@@ -105,7 +105,7 @@ const BASTDocument = forwardRef<HTMLDivElement, BASTProps>(({ project, company =
         </Statement>
         <Statement n={3} title="Penyerahan Aset">
           <p>PIHAK KESATU telah menyerahkan aset digital kepada PIHAK KEDUA berupa:</p>
-          <ul className="ml-5 mt-1 list-disc space-y-0.5 marker:text-doc-blue">
+          <ul className="ml-5 mt-1 list-disc space-y-0.5 marker:text-doc-muted">
             {bastData.assets.map((asset, i) => (
               <li key={i}>{asset}</li>
             ))}

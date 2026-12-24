@@ -18,7 +18,7 @@ interface DocumentShellProps {
   title: string;
   docNumber: string;
   /** Baris info di kanan judul (Nomor, Tanggal, dst.). */
-  meta: { label: string; value: ReactNode; tone?: "danger" }[];
+  meta: { label: string; value: ReactNode }[];
   /** Elemen tambahan di bawah judul, mis. cap LUNAS atau label termin. */
   badge?: ReactNode;
   children: ReactNode;
@@ -47,7 +47,7 @@ const DocumentShell = forwardRef<HTMLDivElement, DocumentShellProps>(({ company,
 
       <div className="mb-5 mt-6 flex items-end justify-between gap-6">
         <div className="min-w-0">
-          <p className="doc-mono text-[10px] lowercase text-doc-blue">{"// "}{label}</p>
+          <p className="doc-mono text-[10px] lowercase text-doc-muted">{"// "}{label}</p>
           <h1 className="doc-display mt-1 text-[21px] uppercase leading-tight text-doc-navy">{title}</h1>
           {badge && <div className="mt-2 flex flex-wrap items-center gap-2">{badge}</div>}
         </div>
@@ -55,7 +55,7 @@ const DocumentShell = forwardRef<HTMLDivElement, DocumentShellProps>(({ company,
           {meta.map((m) => (
             <div key={m.label} className="flex items-baseline justify-end gap-3">
               <dt className="doc-mono text-[8.5px] uppercase tracking-[0.12em] text-doc-muted">{m.label}</dt>
-              <dd className={cn("text-[11.5px] font-semibold", m.tone === "danger" ? "text-red-600" : "text-doc-navy")}>{m.value}</dd>
+              <dd className="text-[11.5px] font-semibold text-doc-navy">{m.value}</dd>
             </div>
           ))}
         </dl>
@@ -81,7 +81,7 @@ export function DocSection({ number, title, children, className }: { number?: st
   return (
     <section className={cn("mb-5", className)}>
       <h2 className="mb-2.5 flex items-baseline gap-2.5 border-b border-doc-line pb-1.5 text-[12.5px] font-semibold text-doc-navy">
-        {number && <span className="doc-mono text-[10px] text-doc-blue">{number}</span>}
+        {number && <span className="doc-mono text-[10px] text-doc-muted">{number}</span>}
         {title}
       </h2>
       {children}
