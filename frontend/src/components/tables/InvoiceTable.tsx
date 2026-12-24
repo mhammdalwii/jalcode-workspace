@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Pencil, Trash2, Printer, ReceiptText, Calendar, FileDown, Calculator, HandCoins } from "lucide-react";
-import { Invoice } from "@/types";
+import { Invoice, Project } from "@/types";
+import { useMySignature } from "@/utils/signatures";
 import toast from "react-hot-toast";
 import { useReactToPrint } from "react-to-print"; // 🚀 IMPORT REACT-TO-PRINT
 import InvoiceTemplate from "@/components/ui/InvoiceTemplate";
@@ -17,6 +18,10 @@ interface InvoiceTableProps {
   onCalculateFee?: (invoice: Invoice) => void;
   /** Catat uang masuk untuk invoice ini (menu Keuangan). */
   onRecordPayment?: (invoice: Invoice) => void;
+  /** Untuk data klien (nama, alamat) di invoice cetak. */
+  projects?: Project[];
+  /** Founder: tanda tangan tersimpan dipasang otomatis di invoice cetak. */
+  signAsFounder?: boolean;
   /** Semua tagihan hasil filter (untuk ekspor CSV & jumlah total) saat `invoices` hanya satu halaman. */
   exportInvoices?: Invoice[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,7 +38,8 @@ const STATUS_LABELS: Record<string, string> = {
 /** Samakan kapitalisasi status (mis. "paid" → "Paid") hanya untuk tampilan. */
 const normalizeStatus = (status: string) => Object.keys(STATUS_LABELS).find((k) => k.toLowerCase() === (status || "").toLowerCase()) ?? status;
 
-export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canDelete = false, agencyProfile, onCalculateFee, onRecordPayment, exportInvoices }: InvoiceTableProps) {
+export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canDelete = false, agencyProfile, onCalculateFee, onRecordPayment, exportInvoices, projects = [], signAsFounder = false }: InvoiceTableProps) {
+  const { signature: mySignature } = useMySignature(signAsFounder);
   const allInvoices = exportInvoices ?? invoices;
   const printRef = useRef<HTMLDivElement>(null);
   const [printingId, setPrintingId] = useState<number | null>(null);
@@ -167,7 +173,13 @@ export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canD
       </div>
 
       {/* Template cetak tersembunyi (dipakai react-to-print) */}
-      <InvoiceTemplate ref={printRef} invoice={selectedInvoiceForPrint} agency={agencyProfile} />
+      <InvoiceTemplate
+        ref={printRef}
+        invoice={selectedInvoiceForPrint}
+        agency={agencyProfile}
+        client={projects.find((p) => p.id === selectedInvoiceForPrint?.project_id)?.client ?? null}
+        issuerSignature={signAsFounder ? mySignature : null}
+      />
 
       <ConfirmModal
         isOpen={deleteModalId !== null}

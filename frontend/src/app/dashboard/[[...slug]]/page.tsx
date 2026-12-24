@@ -999,6 +999,8 @@ export default function DashboardPage() {
               isAdmin={isAdmin}
               canDelete={isFounder}
               agencyProfile={agencyProfile}
+              projects={projects}
+              signAsFounder={isFounder}
               onEdit={(inv) => {
                 setEditingInvoice(inv);
                 setIsInvoiceModalOpen(true);

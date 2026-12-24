@@ -1,9 +1,14 @@
 import { forwardRef } from "react";
-import { Invoice } from "@/types";
+import { Client, Invoice } from "@/types";
 import Letterhead from "../pdf/Letterhead";
+import SignatureMark from "../pdf/SignatureMark";
 
 interface Props {
   invoice: Invoice | null;
+  /** Data klien dari proyek invoice (nama, perusahaan, alamat). */
+  client?: Pick<Client, "name" | "company" | "address"> | null;
+  /** Tanda tangan tersimpan penerbit (Founder); kosong = slot tanda tangan dibiarkan kosong. */
+  issuerSignature?: string | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   agency: any;
   payment?: {
@@ -24,7 +29,7 @@ const DEFAULT_PAYMENT = {
   accountNumber: "1851048968",
 };
 
-const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, payment, termin }, ref) => {
+const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, payment, termin, client, issuerSignature }, ref) => {
   // Gunakan data dari props database, jika kosong gunakan default
   const profile = agency || {
     company: "Jalcode",
@@ -41,9 +46,19 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, pa
     return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(angka);
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+  const formatDate = (dateString?: string) => {
+    const d = dateString ? new Date(dateString) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "-";
   };
+
+  // Nama penanda tangan: dari profil agensi, atau default bila profil belum diisi
+  const signerName = profile.name?.trim() || "Muhammad Alwi";
+  const paid = invoice?.paid_amount ?? 0;
+  const remaining = invoice?.remaining_amount ?? invoice?.amount ?? 0;
+  const isPaidOff = !!invoice && (invoice.status?.toLowerCase() === "paid" || (paid > 0 && remaining === 0));
+  // Penerima: nama kontak klien, perusahaannya (bila berbeda), dan alamat bila ada
+  const recipientName = client?.name?.trim() || invoice?.client_name || "Klien Internal";
+  const recipientCompany = client?.company?.trim() && client.company.trim() !== recipientName ? client.company.trim() : "";
 
   return (
     <div className="light-scope absolute top-0 -left-750 -z-50 bg-white">
@@ -66,6 +81,7 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, pa
             <div className="text-center mb-6">
               <h2 className="text-xl font-bold underline underline-offset-4 uppercase tracking-widest">TAGIHAN (INVOICE)</h2>
               <p className="text-gray-600 mt-1 text-xs font-sans font-medium">Nomor: {invoice.invoice_number}</p>
+              {isPaidOff && <p className="mx-auto mt-2 inline-block rounded border-2 border-emerald-600 px-3 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">Lunas</p>}
               {/* TAMBAHAN: label termin, tampil hanya kalau prop-nya diisi */}
               {termin && (
                 <p className="text-gray-700 mt-1 text-xs font-sans font-bold uppercase tracking-wide">
@@ -79,12 +95,9 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, pa
             <div className="flex justify-between items-start mb-6">
               <div className="w-1/2">
                 <p className="font-bold text-gray-800 text-xs uppercase mb-1">Kepada Yth:</p>
-                <p className="text-lg font-bold">
-                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                  {(invoice as any).project?.client?.name || invoice.client_name || "Klien Internal"} / {(invoice as any).project?.client?.company || "-"}
-                </p>
-                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                <p className="text-gray-600">{(invoice as any).project?.client?.address || "Makassar"}</p>
+                <p className="text-lg font-bold leading-snug">{recipientName}</p>
+                {recipientCompany && <p className="font-semibold text-gray-700">{recipientCompany}</p>}
+                {client?.address?.trim() && <p className="text-gray-600">{client.address}</p>}
               </div>
 
               <div className="w-1/2 flex justify-end">
@@ -145,6 +158,23 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, pa
                     </td>
                     <td className="p-3 border border-blue-700 text-right">{formatRupiah(invoice.amount)}</td>
                   </tr>
+                  {/* Pembayaran sebagian yang sudah tercatat di kas */}
+                  {paid > 0 && (
+                    <>
+                      <tr className="break-inside-avoid text-sm">
+                        <td colSpan={3} className="p-2.5 border border-gray-300 text-right font-semibold text-gray-700">
+                          Sudah dibayar
+                        </td>
+                        <td className="p-2.5 border border-gray-300 text-right font-mono">{formatRupiah(paid)}</td>
+                      </tr>
+                      <tr className="break-inside-avoid text-sm font-bold">
+                        <td colSpan={3} className="p-2.5 border border-gray-300 text-right uppercase tracking-wider">
+                          Sisa yang harus dibayar
+                        </td>
+                        <td className="p-2.5 border border-gray-300 text-right font-mono">{formatRupiah(remaining)}</td>
+                      </tr>
+                    </>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -162,15 +192,18 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, pa
 
                 <div className="text-[11px] text-gray-500 italic p-3 bg-gray-50 border-l-2 border-gray-300 space-y-1">
                   <p className="font-bold text-gray-600 not-italic mb-1">Catatan:</p>
-                  <p>- Mohon kirimkan bukti transfer ke WhatsApp atau Email Jalcode.</p>
-                  <p>- Tagihan ini merupakan dokumen resmi yang sah secara hukum.</p>
+                  <ul className="list-disc space-y-0.5 pl-4">
+                    <li>Mohon kirimkan bukti transfer ke WhatsApp atau Email Jalcode.</li>
+                    <li>Tagihan ini merupakan dokumen resmi yang sah secara hukum.</li>
+                  </ul>
                 </div>
               </div>
 
               <div className="w-2/5 text-center pt-4">
-                <p className="mb-16 text-gray-800">Hormat Kami,</p>
+                <p className={issuerSignature ? "mb-2 text-gray-800" : "mb-16 text-gray-800"}>Hormat Kami,</p>
+                {issuerSignature && <SignatureMark image={issuerSignature} alt={`Tanda Tangan ${signerName}`} />}
                 <div className="relative inline-block">
-                  <p className="font-bold text-md underline uppercase">{profile.name}</p>
+                  <p className="font-bold text-md underline uppercase">{signerName}</p>
                   <p className="text-[10px] uppercase tracking-widest text-gray-500 mt-1">Founder Jalcode</p>
                 </div>
               </div>
