@@ -309,6 +309,16 @@ func invoiceRemaining(inv models.Invoice, paid int64) int64 {
 	return 0
 }
 
+// recordableRemaining: batas nominal pembayaran yang boleh dicatat untuk invoice. Sama dengan
+// invoiceRemaining, kecuali invoice lama yang ditandai Lunas tanpa pembayaran tercatat: pembayarannya
+// tetap boleh dicatat (sampai nilai penuh) bila uangnya belum termasuk saldo awal rekening.
+func recordableRemaining(inv models.Invoice, paid int64) int64 {
+	if isPaidStatus(inv.Status) && paid == 0 {
+		return rupiah(inv.Amount)
+	}
+	return invoiceRemaining(inv, paid)
+}
+
 // syncInvoiceStatus menyesuaikan status invoice setelah pembayarannya berubah:
 // lunas bila total pembayaran ≥ nilai invoice; kembali Unpaid/Overdue bila pembayaran dihapus.
 func syncInvoiceStatus(db *gorm.DB, invoiceID uint) error {
@@ -432,7 +442,7 @@ func buildTransaction(db *gorm.DB, in txInput, tx *models.FinanceTransaction, ex
 			return "Invoice tidak ditemukan"
 		}
 		recorded := invoicePaidMap(db, inv.ID)[inv.ID]
-		remaining := invoiceRemaining(inv, recorded)
+		remaining := recordableRemaining(inv, recorded)
 		if existing != nil && existing.Category == CatClientPayment && equalPtr(existing.InvoiceID, &inv.ID) {
 			remaining += existing.Amount // nominal lama transaksi ini tidak dihitung dua kali
 		}
