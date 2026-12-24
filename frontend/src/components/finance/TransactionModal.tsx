@@ -34,6 +34,11 @@ const TYPES: { id: TxType; label: string; icon: typeof ArrowDownLeft; tone: stri
 const DEFAULT_CATEGORY: Record<TxType, string> = { income: "client_payment", expense: "operational", transfer: "transfer" };
 
 /** Catat atau ubah satu transaksi kas. */
+/** Invoice lama yang ditandai Lunas tanpa pembayaran tercatat di kas. */
+const isLegacyPaid = (i: Invoice) => i.status?.toLowerCase() === "paid" && !i.paid_amount;
+/** Nominal maksimal yang boleh dicatat: sisa tagihan, atau nilai penuh untuk invoice lunas lama. */
+const recordable = (i: Invoice) => (isLegacyPaid(i) ? i.amount : (i.remaining_amount ?? i.amount));
+
 export default function TransactionModal({ onClose, onSaved, editing, preset, accounts, categories, projects, invoices, teams }: TransactionModalProps) {
   const isCommissionPayment = editing?.category === "commission" && !!editing.invoice_id;
   const activeAccounts = accounts.filter((a) => !a.archived || a.id === editing?.account_id || a.id === editing?.to_account_id);
@@ -52,13 +57,21 @@ export default function TransactionModal({ onClose, onSaved, editing, preset, ac
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // Invoice yang masih punya sisa tagihan (+ invoice transaksi yang sedang diubah)
-  const payableInvoices = useMemo(
-    () => invoices.filter((i) => (i.remaining_amount ?? i.amount) > 0 || i.id === editing?.invoice_id || i.id === preset?.invoiceId),
-    [invoices, editing?.invoice_id, preset?.invoiceId],
-  );
+  // Dua kelompok pilihan: invoice yang masih punya sisa tagihan, dan invoice lama yang ditandai Lunas
+  // sebelum Kas & Laba dipakai (belum ada pembayaran tercatat) — pembayarannya masih boleh dicatat.
+  const { openInvoices, legacyPaidInvoices } = useMemo(() => {
+    const keep = (i: Invoice) => i.id === editing?.invoice_id || i.id === preset?.invoiceId;
+    const legacy = invoices.filter((i) => isLegacyPaid(i) && !keep(i));
+    const open = invoices.filter((i) => !isLegacyPaid(i) && ((i.remaining_amount ?? i.amount) > 0 || keep(i)));
+    // Invoice transaksi yang sedang diubah selalu ada di daftar (walau sudah lunas)
+    for (const i of invoices) if (keep(i) && isLegacyPaid(i)) open.push(i);
+    return { openInvoices: open, legacyPaidInvoices: legacy };
+  }, [invoices, editing?.invoice_id, preset?.invoiceId]);
   const selectedInvoice = invoices.find((i) => i.id === invoiceId);
-  const invoiceRemaining = selectedInvoice ? (selectedInvoice.remaining_amount ?? selectedInvoice.amount) + (editing?.invoice_id === invoiceId && editing?.category === "client_payment" ? editing.amount : 0) : 0;
+  const selectedIsLegacy = !!selectedInvoice && isLegacyPaid(selectedInvoice);
+  const invoiceRemaining = selectedInvoice
+    ? recordable(selectedInvoice) + (editing?.invoice_id === invoiceId && editing?.category === "client_payment" ? editing.amount : 0)
+    : 0;
 
   const typeCategories = categories.filter((c) => c.type === type);
   const currentCategory = categories.find((c) => c.key === category);
@@ -74,7 +87,7 @@ export default function TransactionModal({ onClose, onSaved, editing, preset, ac
   const pickInvoice = (id: number) => {
     setInvoiceId(id);
     const inv = invoices.find((i) => i.id === id);
-    if (inv && !amount) setAmount(inv.remaining_amount ?? inv.amount);
+    if (inv && !amount) setAmount(recordable(inv));
   };
 
   const submit = async () => {
@@ -188,12 +201,25 @@ export default function TransactionModal({ onClose, onSaved, editing, preset, ac
           <Field label="Invoice yang dibayar" htmlFor="tx-invoice" required hint={selectedInvoice ? `Sisa tagihan ${rupiah(invoiceRemaining)} dari ${rupiah(selectedInvoice.amount)}` : undefined}>
             <div className="flex gap-2">
               <select id="tx-invoice" value={invoiceId} onChange={(e) => pickInvoice(Number(e.target.value))} className={selectClass()} disabled={!!preset?.invoiceId}>
-                <option value={0}>Pilih invoice…</option>
-                {payableInvoices.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.invoice_number} · {i.client_name || i.project_title} · sisa {rupiah(i.remaining_amount ?? i.amount)}
-                  </option>
-                ))}
+                <option value={0}>{openInvoices.length || legacyPaidInvoices.length ? "Pilih invoice…" : "Belum ada invoice"}</option>
+                {openInvoices.length > 0 && (
+                  <optgroup label="Belum lunas">
+                    {openInvoices.map((i) => (
+                      <option key={i.id} value={i.id}>
+                        {i.invoice_number} · {i.client_name || i.project_title} · sisa {rupiah(recordable(i))}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {legacyPaidInvoices.length > 0 && (
+                  <optgroup label="Sudah lunas, belum tercatat di kas">
+                    {legacyPaidInvoices.map((i) => (
+                      <option key={i.id} value={i.id}>
+                        {i.invoice_number} · {i.client_name || i.project_title} · {rupiah(i.amount)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
               {selectedInvoice && amount !== invoiceRemaining && (
                 <Button variant="secondary" onClick={() => setAmount(invoiceRemaining)} className="h-10 shrink-0">
@@ -202,6 +228,18 @@ export default function TransactionModal({ onClose, onSaved, editing, preset, ac
               )}
             </div>
           </Field>
+        )}
+        {isClientPayment && !openInvoices.length && !legacyPaidInvoices.length && (
+          <p className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            <Info size={14} className="mt-px shrink-0" />
+            Belum ada invoice. Buat invoice di menu Data Tagihan terlebih dahulu, lalu catat pembayarannya di sini.
+          </p>
+        )}
+        {isClientPayment && selectedIsLegacy && (
+          <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <Info size={14} className="mt-px shrink-0" />
+            Invoice ini sudah ditandai lunas sebelum Kas & Laba dipakai. Catat hanya bila uangnya belum termasuk saldo awal rekening, agar tidak terhitung dua kali. Catat nilai penuh supaya statusnya tetap Lunas.
+          </p>
         )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
