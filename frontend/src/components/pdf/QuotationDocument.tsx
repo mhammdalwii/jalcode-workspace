@@ -71,7 +71,7 @@ const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project,
       <DocSection number="01" title="Rincian Pekerjaan & Investasi">
         <table className="w-full border-collapse text-[11px]">
           <thead>
-            <tr className="bg-doc-blue text-left text-white">
+            <tr className="border-b-[1.5px] border-doc-blue bg-doc-mist text-left text-doc-navy">
               <th className="w-32 px-2.5 py-2 font-semibold">Pekerjaan</th>
               <th className="px-2.5 py-2 font-semibold">Spesifikasi Fitur</th>
               <th className="w-16 px-2.5 py-2 text-center font-semibold">Waktu</th>
@@ -87,12 +87,12 @@ const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project,
                 <td className="whitespace-nowrap px-2.5 py-2 text-right font-semibold">{formatRupiah(item.cost)}</td>
               </tr>
             ))}
-            <tr className="break-inside-avoid bg-doc-navy text-white">
-              <td colSpan={2} className="doc-mono px-2.5 py-2.5 text-right text-[9.5px] uppercase tracking-[0.14em]">
+            <tr className="break-inside-avoid border-t-2 border-doc-navy text-doc-navy">
+              <td colSpan={2} className="doc-mono px-2.5 py-2.5 text-right text-[9.5px] uppercase tracking-[0.14em] text-doc-muted">
                 Total Estimasi
               </td>
               <td className="whitespace-nowrap px-2.5 py-2.5 text-center font-semibold">{totalWaktu} Hari</td>
-              <td className="doc-display whitespace-nowrap px-2.5 py-2.5 text-right text-[12.5px] text-doc-yellow">{formatRupiah(totalInvestasi)}</td>
+              <td className="doc-display whitespace-nowrap px-2.5 py-2.5 text-right text-[12.5px] text-doc-navy">{formatRupiah(totalInvestasi)}</td>
             </tr>
           </tbody>
         </table>
@@ -100,7 +100,7 @@ const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project,
       </DocSection>
 
       <DocSection number="02" title="Fasilitas Tambahan (Termasuk Biaya)" className="break-inside-avoid">
-        <ul className="ml-5 list-disc space-y-1 marker:text-doc-blue">
+        <ul className="ml-5 list-disc space-y-1 marker:text-doc-muted">
           <li>
             Penyerahan <strong>Source Code</strong> penuh setelah pelunasan.
           </li>
@@ -112,7 +112,7 @@ const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project,
       </DocSection>
 
       <DocSection number="03" title="Ketentuan Pembayaran" className="break-inside-avoid">
-        <ul className="ml-5 list-disc space-y-1 marker:text-doc-blue">
+        <ul className="ml-5 list-disc space-y-1 marker:text-doc-muted">
           <li>
             <strong>Termin I (DP 40%):</strong> Untuk memulai pekerjaan desain (Setelah SPK ditandatangani).
           </li>

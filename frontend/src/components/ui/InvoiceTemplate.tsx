@@ -46,7 +46,7 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, te
           meta={[
             { label: "Nomor", value: invoice.invoice_number },
             { label: "Tanggal terbit", value: formatDate(invoice.issue_date) },
-            { label: "Jatuh tempo", value: formatDate(invoice.due_date), tone: isPaidOff ? undefined : "danger" },
+            { label: "Jatuh tempo", value: formatDate(invoice.due_date) },
           ]}
           badge={
             <>
@@ -80,7 +80,7 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, te
           {/* RINCIAN TAGIHAN */}
           <table className="w-full border-collapse text-[11.5px]">
             <thead>
-              <tr className="bg-doc-blue text-left text-white">
+              <tr className="border-b-[1.5px] border-doc-blue bg-doc-mist text-left text-doc-navy">
                 <th className="px-3 py-2 font-semibold">Deskripsi Pekerjaan</th>
                 <th className="w-16 px-3 py-2 text-center font-semibold">Qty</th>
                 <th className="w-32 px-3 py-2 text-right font-semibold">Harga Satuan</th>
@@ -102,9 +102,9 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, te
           {/* RINGKASAN */}
           <div className="mb-7 flex justify-end break-inside-avoid">
             <div className="w-[62%]">
-              <div className="flex items-center justify-between bg-doc-navy px-3 py-2.5 text-white">
-                <span className="doc-mono text-[9.5px] uppercase tracking-[0.14em]">Total tagihan</span>
-                <span className="doc-display text-[15px] text-doc-yellow">{formatRupiah(invoice.amount)}</span>
+              <div className="flex items-center justify-between border-t-2 border-doc-navy px-3 py-2.5 text-doc-navy">
+                <span className="doc-mono text-[9.5px] uppercase tracking-[0.14em] text-doc-muted">Total tagihan</span>
+                <span className="doc-display text-[15px] text-doc-navy">{formatRupiah(invoice.amount)}</span>
               </div>
               {paid > 0 && (
                 <>
@@ -125,7 +125,7 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, te
           <div className="flex items-start justify-between gap-8 break-inside-avoid">
             <div className="w-[58%] space-y-3">
               <InfoBox>
-                <DocLabel className="mb-1.5 text-doc-blue">Instruksi pembayaran</DocLabel>
+                <DocLabel className="mb-1.5">Instruksi pembayaran</DocLabel>
                 <p className="mb-2">Mohon melakukan transfer ke rekening resmi kami:</p>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
                   <dt className="text-doc-muted">Bank</dt>
@@ -138,7 +138,7 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, te
               </InfoBox>
               <div className="text-[10.5px] text-doc-muted">
                 <DocLabel className="mb-1">Catatan</DocLabel>
-                <ul className="list-disc space-y-0.5 pl-4 marker:text-doc-blue">
+                <ul className="list-disc space-y-0.5 pl-4 marker:text-doc-muted">
                   {invoice.notes?.trim() && <li className="whitespace-pre-line">{invoice.notes.trim()}</li>}
                   <li>Mohon kirimkan bukti transfer ke WhatsApp {company.phone}{company.email ? ` atau email ${company.email}` : ""}.</li>
                   <li>Tagihan ini merupakan dokumen resmi {company.legalName}.</li>

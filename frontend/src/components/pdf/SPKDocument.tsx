@@ -37,7 +37,7 @@ function Pasal({ n, title, children }: { n: number; title: string; children: Rea
   return (
     <div className="break-inside-avoid">
       <h3 className="mb-1 flex items-baseline gap-2 text-[12px] font-semibold text-doc-navy">
-        <span className="doc-mono text-[9.5px] uppercase tracking-wider text-doc-blue">Pasal {n}</span>
+        <span className="doc-mono text-[9.5px] uppercase tracking-wider text-doc-muted">Pasal {n}</span>
         {title}
       </h3>
       <div className="text-justify">{children}</div>
@@ -83,7 +83,7 @@ const SPKDocument = forwardRef<HTMLDivElement, SPKProps>(({ project, company = D
 
       <div className="mb-4 grid grid-cols-2 gap-3">
         <InfoBox>
-          <DocLabel className="mb-1 text-doc-blue">Pihak Pertama</DocLabel>
+          <DocLabel className="mb-1">Pihak Pertama</DocLabel>
           <p className="text-justify text-[11.5px]">
             <strong>{clientName}</strong>, bertindak {clientCompany ? (
               <>
@@ -96,7 +96,7 @@ const SPKDocument = forwardRef<HTMLDivElement, SPKProps>(({ project, company = D
           </p>
         </InfoBox>
         <InfoBox>
-          <DocLabel className="mb-1 text-doc-blue">Pihak Kedua</DocLabel>
+          <DocLabel className="mb-1">Pihak Kedua</DocLabel>
           <p className="text-justify text-[11.5px]">
             <strong>{pihakKeduaName}</strong>, selaku {pihakKeduaRole}, bertindak untuk dan atas nama <strong>{company.legalName}</strong>, berkedudukan di {company.address}, selanjutnya disebut sebagai{" "}
             <strong>PIHAK KEDUA</strong>.
@@ -117,7 +117,7 @@ const SPKDocument = forwardRef<HTMLDivElement, SPKProps>(({ project, company = D
           Total nilai proyek sebesar <strong>{formatRupiah(spkData.cost)}</strong>.
         </Pasal>
         <Pasal n={4} title="Pembayaran">
-          <ul className="ml-5 list-disc space-y-0.5 marker:text-doc-blue">
+          <ul className="ml-5 list-disc space-y-0.5 marker:text-doc-muted">
             <li>
               DP (Termin 1) sebesar <strong>{spkData.dpPercent}%</strong> dibayar di awal.
             </li>
@@ -137,7 +137,7 @@ const SPKDocument = forwardRef<HTMLDivElement, SPKProps>(({ project, company = D
           diterima, hak kepemilikan dan hak pakai penuh tetap berada pada PIHAK KEDUA.
         </Pasal>
         <Pasal n={7} title="Keterlambatan">
-          <ul className="ml-5 list-disc space-y-0.5 marker:text-doc-blue">
+          <ul className="ml-5 list-disc space-y-0.5 marker:text-doc-muted">
             <li>
               Apabila PIHAK PERTAMA terlambat membayar termin yang telah jatuh tempo, PIHAK KEDUA berhak menghentikan sementara pengerjaan sampai pembayaran diterima, tanpa mengubah total waktu pengerjaan yang telah disepakati pada
               Pasal 2.
