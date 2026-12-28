@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
-import { AlertTriangle, Bell, CalendarClock, CheckCheck, CheckCircle2, ClipboardCheck, FileCheck2, FileSignature, Lightbulb, ListPlus, MessageSquare, PenLine, RotateCcw, ThumbsUp, UserPlus, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Bell, CalendarClock, CheckCheck, CheckCircle2, ClipboardCheck, FileCheck2, FileSignature, Lightbulb, ListPlus, MessageSquare, PenLine, ReceiptText, RotateCcw, ThumbsUp, UserPlus, XCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/components/ui/kit";
 import { fetchWithAuth } from "@/utils/fetchApi";
 import { relativeTime } from "@/utils/time";
@@ -36,6 +36,8 @@ const TYPE_STYLE: Record<NotificationType, { icon: LucideIcon; tone: string }> =
   content_overdue: { icon: AlertTriangle, tone: "bg-red-50 text-red-600" },
   document_sign_needed: { icon: FileSignature, tone: "bg-amber-50 text-amber-600" },
   document_signed: { icon: FileCheck2, tone: "bg-emerald-50 text-emerald-600" },
+  invoice_due_soon: { icon: ReceiptText, tone: "bg-amber-50 text-amber-600" },
+  invoice_overdue: { icon: ReceiptText, tone: "bg-red-50 text-red-600" },
 };
 
 interface NotificationBellProps {
@@ -45,13 +47,15 @@ interface NotificationBellProps {
   onOpenContent?: (contentId: number) => void;
   /** Buka detail proyek (mis. notifikasi tanda tangan dokumen). */
   onOpenProject?: (projectId: number) => void;
+  /** Buka Data Tagihan (notifikasi pengingat tagihan). */
+  onOpenInvoices?: () => void;
   /** Dipanggil saat ada notifikasi baru masuk (mis. untuk menyegarkan daftar tugas). */
   onNewNotifications?: () => void;
   className?: string;
 }
 
 /** Lonceng notifikasi: diperbarui otomatis tiap menit dan saat tab kembali aktif. */
-export default function NotificationBell({ onOpenTask, onOpenContent, onOpenProject, onNewNotifications, className }: NotificationBellProps) {
+export default function NotificationBell({ onOpenTask, onOpenContent, onOpenProject, onOpenInvoices, onNewNotifications, className }: NotificationBellProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const { data, mutate } = useSWR(KEY, fetcher, { refreshInterval: 60_000, revalidateOnFocus: true, keepPreviousData: true });
@@ -147,6 +151,7 @@ export default function NotificationBell({ onOpenTask, onOpenContent, onOpenProj
                         setOpen(false);
                         if (n.task_id) onOpenTask(n.task_id);
                         else if (n.content_id) onOpenContent?.(n.content_id);
+                        else if (n.invoice_id && onOpenInvoices) onOpenInvoices();
                         else if (n.project_id) onOpenProject?.(n.project_id);
                       }}
                       className={cn("flex w-full gap-3 border-b border-slate-100 px-4 py-3 text-left transition last:border-0 hover:bg-slate-50", !n.read_at && "bg-primary/[0.03]")}

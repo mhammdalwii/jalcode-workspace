@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect } from "react";
-import { Printer, FileSignature, Eye, Link2 } from "lucide-react";
+import { Printer, FileSignature, Eye, Link2, ReceiptText, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useReactToPrint } from "react-to-print";
 import SPKDocument from "@/components/pdf/SPKDocument";
 import { Project } from "@/types";
 import CurrencyInput from "@/components/ui/CurrencyInput";
-import { Button, Field, FormSection, Modal, cn, inputClass, selectClass } from "@/components/ui/kit";
+import { Button, Field, FormSection, Modal, cn, inputClass, rupiah, selectClass } from "@/components/ui/kit";
+import { fetchWithAuth } from "@/utils/fetchApi";
 import SignLinkDialog from "@/components/ui/SignLinkDialog";
 import IssuerSignatureNote from "@/components/ui/IssuerSignatureNote";
 import { createSignatureRequest, docProject, useMySignature, type SignatureRequest } from "@/utils/signatures";
@@ -19,9 +20,22 @@ interface SPKModalProps {
   isFounder: boolean;
   /** Dipanggil setelah link tanda tangan dibuat (mis. menyegarkan daftar dokumen). */
   onRequested?: () => void;
+  /** Dipanggil setelah invoice termin dibuat (menyegarkan Data Tagihan). */
+  onInvoicesCreated?: () => void;
 }
 
-export default function SPKModal({ isOpen, onClose, project, currentUserId, isFounder, onRequested }: SPKModalProps) {
+/** Pembagian termin sama dengan backend: pelunasan menampung selisih pembulatan. */
+function terminPreview(cost: number, dp: number, t2: number) {
+  const total = Math.round(cost || 0);
+  const dpAmount = Math.round((total * dp) / 100);
+  const t2Amount = t2 > 0 ? Math.round((total * t2) / 100) : 0;
+  const rows = [{ label: `DP ${dp}%`, amount: dpAmount, note: "langsung diterbitkan" }];
+  if (t2 > 0) rows.push({ label: `Termin 2 ${t2}%`, amount: t2Amount, note: "draf, terbitkan saat progres 80%" });
+  rows.push({ label: `Pelunasan ${100 - dp - t2}%`, amount: total - dpAmount - t2Amount, note: "draf, terbitkan sebelum go-live" });
+  return rows;
+}
+
+export default function SPKModal({ isOpen, onClose, project, currentUserId, isFounder, onRequested, onInvoicesCreated }: SPKModalProps) {
   const printRef = useRef<HTMLDivElement>(null);
 
   const handlePrint = useReactToPrint({
@@ -47,6 +61,7 @@ export default function SPKModal({ isOpen, onClose, project, currentUserId, isFo
   const company = useCompany();
   const [creating, setCreating] = useState(false);
   const [linkRequest, setLinkRequest] = useState<SignatureRequest | null>(null);
+  const [terminStep, setTerminStep] = useState<"idle" | "confirm" | "saving" | "done">("idle");
 
   // Sinkronisasi data saat modal dibuka atau proyek berganti
   useEffect(() => {
@@ -67,6 +82,32 @@ export default function SPKModal({ isOpen, onClose, project, currentUserId, isFo
   // Tanda tangan otomatis hanya bila penanda tangan Jalcode adalah orang yang sedang membuat dokumen
   const isIssuer = selectedPjId === 0 ? isFounder : selectedPjId === currentUserId;
   const issuerName = selectedPj?.name ?? "Founder";
+
+  const createTerminInvoices = async () => {
+    if (!project) return;
+    setTerminStep("saving");
+    try {
+      const res = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/invoices/termin`, {
+        method: "POST",
+        body: JSON.stringify({
+          project_id: project.id,
+          cost: spkData.cost,
+          dp_percent: spkData.dpPercent,
+          t2_percent: spkData.t2Percent,
+          spk_number: `SPK/JC/${new Date().getFullYear()}/${project.id.toString().padStart(4, "0")}`,
+          due_days: 7,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || "Gagal membuat invoice termin");
+      toast.success("Invoice termin dibuat. DP sudah terbit di Data Tagihan");
+      setTerminStep("done");
+      onInvoicesCreated?.();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal membuat invoice termin");
+      setTerminStep("idle");
+    }
+  };
 
   const requestClientSignature = async () => {
     setCreating(true);
@@ -94,7 +135,7 @@ export default function SPKModal({ isOpen, onClose, project, currentUserId, isFo
       icon={FileSignature}
       size="2xl"
       title="Draft perjanjian kerja (SPK)"
-      locked={creating || !!linkRequest}
+      locked={creating || !!linkRequest || terminStep === "saving"}
       description={`Surat perintah kerja untuk ${project.title}`}
       bodyClassName="p-0!"
       footer={
@@ -117,7 +158,9 @@ export default function SPKModal({ isOpen, onClose, project, currentUserId, isFo
           <FormSection title="Para pihak">
             <Field label="Penanggung jawab Jalcode (pihak kedua)" htmlFor="spk-pj" hint="Nama yang dipilih akan tercantum di dokumen SPK sebagai PIHAK KEDUA yang bertanda tangan.">
               <select id="spk-pj" value={selectedPjId} onChange={(e) => setSelectedPjId(Number(e.target.value))} className={selectClass()}>
-                <option value={0}>Muhammad Alwi (Founder - Default Fallback)</option>
+                <option value={0}>
+                  {company.director} ({company.directorTitle})
+                </option>
                 {teamMembers.map((member) => (
                   <option key={member.id} value={member.id}>
                     {member.name} ({member.role})
@@ -150,6 +193,17 @@ export default function SPKModal({ isOpen, onClose, project, currentUserId, isFo
             </div>
           </FormSection>
 
+          <FormSection title="Invoice termin" description="Buat invoice sesuai termin di atas. DP langsung diterbitkan, termin berikutnya disimpan sebagai draf sampai waktunya ditagih.">
+            <TerminInvoicePanel
+              rows={terminPreview(spkData.cost, spkData.dpPercent, spkData.t2Percent)}
+              valid={spkData.cost > 0 && spkData.dpPercent > 0 && spkData.t2Percent >= 0 && spkData.dpPercent + spkData.t2Percent < 100}
+              step={terminStep}
+              onStart={() => setTerminStep("confirm")}
+              onCancel={() => setTerminStep("idle")}
+              onConfirm={createTerminInvoices}
+            />
+          </FormSection>
+
           <FormSection title="Revisi & garansi">
             <div className="grid grid-cols-2 gap-4">
               <Field label="Batas revisi (kali)" htmlFor="spk-revisions">
@@ -178,5 +232,48 @@ export default function SPKModal({ isOpen, onClose, project, currentUserId, isFo
     </Modal>
       <SignLinkDialog request={linkRequest} projectTitle={project.title} clientPhone={project.client?.phone} onClose={() => setLinkRequest(null)} />
     </>
+  );
+}
+
+function TerminInvoicePanel({ rows, valid, step, onStart, onCancel, onConfirm }: { rows: { label: string; amount: number; note: string }[]; valid: boolean; step: "idle" | "confirm" | "saving" | "done"; onStart: () => void; onCancel: () => void; onConfirm: () => void }) {
+  if (step === "done") {
+    return (
+      <p className="flex items-start gap-2 rounded-lg bg-emerald-50 px-3 py-2.5 text-sm text-emerald-700">
+        <CheckCircle2 size={16} className="mt-0.5 shrink-0" /> Invoice termin sudah dibuat. Terbitkan termin berikutnya dari Data Tagihan saat waktunya menagih.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      <ul className="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200">
+        {rows.map((r) => (
+          <li key={r.label} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+            <span>
+              <span className="font-medium text-slate-800">{r.label}</span>
+              <span className="block text-xs text-slate-500">{r.note}</span>
+            </span>
+            <span className="font-semibold tabular-nums text-slate-900">{rupiah(r.amount)}</span>
+          </li>
+        ))}
+      </ul>
+      {!valid && <p className="text-xs text-red-600">Isi biaya proyek, lalu pastikan DP + termin 2 di bawah 100%.</p>}
+      {step === "idle" ? (
+        <Button variant="secondary" icon={ReceiptText} onClick={onStart} disabled={!valid} className="w-full">
+          Buat invoice termin
+        </Button>
+      ) : (
+        <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          <p>Buat {rows.length} invoice untuk proyek ini? Invoice DP langsung terbit dengan jatuh tempo 7 hari.</p>
+          <div className="mt-2.5 flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={onCancel} disabled={step === "saving"}>
+              Batal
+            </Button>
+            <Button size="sm" icon={ReceiptText} onClick={onConfirm} loading={step === "saving"}>
+              Ya, buat invoice
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

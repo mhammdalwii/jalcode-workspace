@@ -224,6 +224,9 @@ func GetFinanceProjects(c *gin.Context) {
 	db.Select("id, project_id, amount, status").Find(&invoices)
 	paid := invoicePaidMap(db)
 	for _, inv := range invoices {
+		if isDraftStatus(inv.Status) {
+			continue // termin yang belum diterbitkan belum dihitung sebagai tagihan
+		}
 		r := get(inv.ProjectID)
 		r.Invoiced += rupiah(inv.Amount)
 		r.Receivable += invoiceRemaining(inv, paid[inv.ID])

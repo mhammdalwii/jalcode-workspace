@@ -45,6 +45,24 @@ type InvoiceResponse struct {
 	Items         []InvoiceItemResponse `json:"items"` // 🚀 ARRAY ITEM UNTUK FRONTEND
 	CreatedAt     time.Time             `json:"created_at"`
 	// Total pembayaran yang tercatat di kas, dan sisanya (0 bila sudah lunas).
-	PaidAmount      int64 `json:"paid_amount"`
-	RemainingAmount int64 `json:"remaining_amount"`
+	PaidAmount      int64  `json:"paid_amount"`
+	RemainingAmount int64  `json:"remaining_amount"`
+	TerminNo        int    `json:"termin_no"`
+	TerminTotal     int    `json:"termin_total"`
+	TerminLabel     string `json:"termin_label"`
+}
+
+// TerminInvoiceRequest: membuat invoice termin dari nilai & persentase di SPK.
+type TerminInvoiceRequest struct {
+	ProjectID uint    `json:"project_id" binding:"required"`
+	Cost      float64 `json:"cost" binding:"required,gt=0"`
+	DPPercent float64 `json:"dp_percent" binding:"required,gt=0,lt=100"`
+	T2Percent float64 `json:"t2_percent" binding:"gte=0,lt=100"`
+	SPKNumber string  `json:"spk_number" binding:"max=60"`
+	DueDays   int     `json:"due_days" binding:"gte=0,lte=90"`
+}
+
+// IssueInvoiceRequest: menerbitkan invoice draf (tanggal terbit hari ini).
+type IssueInvoiceRequest struct {
+	DueDays int `json:"due_days" binding:"gte=0,lte=90"`
 }

@@ -115,6 +115,7 @@ func GetDashboardInit(c *gin.Context) {
 			"service_type": inv.ServiceType, "notes": inv.Notes, "items": inv.Items,
 			"created_at":  inv.CreatedAt,
 			"paid_amount": paidByInvoice[inv.ID], "remaining_amount": invoiceRemaining(inv, paidByInvoice[inv.ID]),
+			"termin_no": inv.TerminNo, "termin_total": inv.TerminTotal, "termin_label": inv.TerminLabel,
 		})
 	}
 

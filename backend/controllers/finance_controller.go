@@ -297,9 +297,17 @@ func invoicePaidMap(db *gorm.DB, invoiceIDs ...uint) map[uint]int64 {
 
 func isPaidStatus(s string) bool { return strings.EqualFold(strings.TrimSpace(s), "Paid") }
 
+// isDraftStatus: invoice belum diterbitkan (mis. termin SPK yang belum waktunya ditagih).
+func isDraftStatus(s string) bool {
+	return strings.EqualFold(strings.TrimSpace(s), models.InvoiceStatusDraft)
+}
+
 // invoiceRemaining: sisa yang belum dibayar. Invoice lama yang ditandai Lunas sebelum ada pencatatan
 // kas (tanpa pembayaran tercatat) dianggap sudah lunas; uangnya sudah termasuk di saldo awal.
 func invoiceRemaining(inv models.Invoice, paid int64) int64 {
+	if isDraftStatus(inv.Status) {
+		return 0 // belum ditagihkan: bukan piutang
+	}
 	if isPaidStatus(inv.Status) && paid == 0 {
 		return 0
 	}
@@ -440,6 +448,9 @@ func buildTransaction(db *gorm.DB, in txInput, tx *models.FinanceTransaction, ex
 		var inv models.Invoice
 		if db.First(&inv, *in.InvoiceID).Error != nil {
 			return "Invoice tidak ditemukan"
+		}
+		if isDraftStatus(inv.Status) {
+			return fmt.Sprintf("Invoice %s masih draf. Terbitkan dulu di Data Tagihan", inv.InvoiceNumber)
 		}
 		recorded := invoicePaidMap(db, inv.ID)[inv.ID]
 		remaining := recordableRemaining(inv, recorded)

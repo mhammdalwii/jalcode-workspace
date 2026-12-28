@@ -170,6 +170,7 @@ export default function InvoiceModal({ isOpen, onClose, onSuccess, editData, pro
             </Field>
             <Field label="Status" htmlFor="invoice-status">
               <select id="invoice-status" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className={selectClass()}>
+                <option value="Draft">Draft (belum diterbitkan)</option>
                 <option value="Unpaid">Unpaid</option>
                 <option value="Paid">Paid</option>
                 <option value="Overdue">Overdue</option>
