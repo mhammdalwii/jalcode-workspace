@@ -11,7 +11,9 @@
 #   BACKUP_DIR        folder tujuan                       (default: ~/backups/jalcode)
 #   RETENTION_DAYS    hapus backup lebih tua dari N hari  (default: 14)
 #   PG_CONTAINER      nama container PostgreSQL           (default: jalcode-postgres)
-#   RCLONE_REMOTE     salin juga ke luar VPS lewat rclone, mis. "gdrive:jalcode-backup"
+#   RCLONE_REMOTE     salin juga ke luar VPS lewat rclone, mis. "gdrive:" (Google Drive)
+#   BACKUP_PASSPHRASE wajib bila RCLONE_REMOTE diisi: file dienkripsi (AES-256, openssl)
+#                     sebelum dikirim, jadi isi backup tidak pernah tersimpan terbuka di luar VPS
 #   HEALTHCHECK_URL   URL yang di-ping saat sukses (mis. healthchecks.io), /fail saat gagal
 #
 # User dan nama database diambil dari environment container itu sendiri
@@ -82,11 +84,24 @@ chmod 600 "$BACKUP_DIR"/db_* "$BACKUP_DIR"/uploads_* 2>/dev/null || true
 deleted=$(find "$BACKUP_DIR" -maxdepth 1 -type f \( -name 'db_*.dump' -o -name 'uploads_*.tar.gz' \) -mtime +"$RETENTION_DAYS" -print -delete | wc -l)
 if [ "$deleted" -gt 0 ]; then log "🧹 $deleted backup lebih tua dari $RETENTION_DAYS hari dihapus."; fi
 
-# 4. Salin ke luar VPS (opsional).
+# 4. Salin ke luar VPS (opsional), selalu dalam bentuk terenkripsi.
 if [ -n "${RCLONE_REMOTE:-}" ]; then
-  rclone copy "$BACKUP_DIR" "$RCLONE_REMOTE" --include 'db_*.dump' --include 'uploads_*.tar.gz' --max-age 25h
-  rclone delete "$RCLONE_REMOTE" --min-age "${RETENTION_DAYS}d" --include 'db_*.dump' --include 'uploads_*.tar.gz'
-  log "☁️  Disalin ke $RCLONE_REMOTE"
+  if [ -z "${BACKUP_PASSPHRASE:-}" ]; then
+    log "❌ RCLONE_REMOTE diisi tapi BACKUP_PASSPHRASE kosong: backup tidak dikirim keluar VPS tanpa enkripsi."
+    false
+  fi
+  command -v rclone > /dev/null || { log "❌ rclone belum terpasang di VPS."; false; }
+  STAGE="$(mktemp -d)"
+  trap 'rm -rf "$STAGE"' EXIT
+  for f in "$DB_FILE" "${UP_FILE:-}"; do
+    [ -n "$f" ] && [ -f "$f" ] || continue
+    BACKUP_PASSPHRASE="$BACKUP_PASSPHRASE" openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+      -pass env:BACKUP_PASSPHRASE -in "$f" -out "$STAGE/$(basename "$f").enc"
+  done
+  rclone copy "$STAGE" "$RCLONE_REMOTE"
+  rclone delete "$RCLONE_REMOTE" --min-age "${RETENTION_DAYS}d" \
+    --include 'db_*.dump.enc' --include 'uploads_*.tar.gz.enc' --include 'db_*.dump' --include 'uploads_*.tar.gz'
+  log "☁️  Disalin (terenkripsi) ke $RCLONE_REMOTE"
 fi
 
 ping_healthcheck ""

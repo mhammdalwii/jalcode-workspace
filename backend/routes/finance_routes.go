@@ -8,7 +8,7 @@ import (
 )
 
 // SetupFinanceRoutes: kas agensi. Founder & Admin melihat dan mencatat; mengubah, menghapus,
-// mengelola rekening (saldo awal), dan membatalkan pembayaran komisi hanya Founder.
+// mengelola rekening (saldo awal), membatalkan pembayaran komisi, dan tutup buku hanya Founder.
 func SetupFinanceRoutes(r *gin.Engine) {
 	f := r.Group("/api/finance", middleware.RequireAuth, middleware.RequireAdmin)
 	{
@@ -17,6 +17,10 @@ func SetupFinanceRoutes(r *gin.Engine) {
 		f.GET("/projects", controllers.GetFinanceProjects)
 		f.GET("/report", controllers.GetMonthlyReport)
 		f.GET("/report/export", controllers.ExportMonthlyReport)
+
+		f.GET("/locks", controllers.GetFinanceLocks)
+		f.POST("/locks", middleware.RequireFounder, controllers.LockFinanceMonth)
+		f.DELETE("/locks/:month", middleware.RequireFounder, controllers.UnlockFinanceMonth)
 
 		f.GET("/accounts", controllers.GetFinanceAccounts)
 		f.POST("/accounts", middleware.RequireFounder, controllers.CreateFinanceAccount)

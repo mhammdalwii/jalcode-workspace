@@ -58,3 +58,12 @@ type FinanceTransaction struct {
 	CreatedAt   time.Time   `json:"created_at"`
 	UpdatedAt   time.Time   `json:"updated_at"`
 }
+
+// FinancePeriodLock menandai bulan yang sudah "tutup buku": transaksinya tidak bisa
+// ditambah, diubah, atau dihapus sampai Founder membuka kuncinya.
+type FinancePeriodLock struct {
+	Month      string      `json:"month" gorm:"primaryKey;type:varchar(7)"` // YYYY-MM
+	LockedByID *uint       `json:"locked_by_id"`
+	LockedBy   *TeamMember `json:"-" gorm:"foreignKey:LockedByID;constraint:OnDelete:SET NULL"`
+	LockedAt   time.Time   `json:"locked_at"`
+}

@@ -144,6 +144,11 @@ export function useFinanceProjects(enabled = true) {
   return useSWR<ProjectProfit[]>(enabled ? `${FINANCE_API}/projects` : null, fetcher);
 }
 
+export function useFinanceLocks(enabled = true) {
+  const { data } = useSWR<FinanceLock[]>(enabled ? `${FINANCE_API}/locks` : null, fetcher);
+  return { locks: data ?? [] };
+}
+
 export function useCommissions(status: "unpaid" | "paid", enabled = true) {
   return useSWR<Commission[]>(enabled ? `${FINANCE_API}/commissions?status=${status}` : null, fetcher);
 }
@@ -231,6 +236,8 @@ export interface MonthlyReport {
   invoiced: { count: number; amount: number };
   tax: { omzet: number; rate: number; pph_final: number; due_date: string };
   commissions: { paid_count: number; paid_amount: number };
+  /** Terisi bila bulan ini sudah tutup buku (laporan final). */
+  lock: FinanceLock | null;
   transactions: {
     id: number;
     date: string;
@@ -263,4 +270,12 @@ export async function downloadMonthlyReportXlsx(month: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Bulan yang sudah tutup buku: transaksinya tidak bisa diubah sampai Founder membuka kunci. */
+export interface FinanceLock {
+  month: string; // YYYY-MM
+  locked_at: string;
+  locked_by_id: number | null;
+  locked_by_name: string;
 }

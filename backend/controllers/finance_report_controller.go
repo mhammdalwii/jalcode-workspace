@@ -416,6 +416,15 @@ func UnpayCommission(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "Komisi ini belum dibayar"})
 		return
 	}
+	if ps.TransactionID != nil {
+		var t models.FinanceTransaction
+		if config.DB.Select("id, date").First(&t, *ps.TransactionID).Error == nil {
+			if msg := lockedMonthMsg(config.DB, t.Date); msg != "" {
+				c.JSON(http.StatusBadRequest, gin.H{"error": msg})
+				return
+			}
+		}
+	}
 	var receipt string
 	err := config.DB.Transaction(func(db *gorm.DB) error {
 		if ps.TransactionID != nil {

@@ -84,6 +84,7 @@ const MonthlyReportDocument = forwardRef<HTMLDivElement, MonthlyReportProps>(({ 
         { label: "Periode", value: <span className="capitalize">{monthName(report.month)}</span> },
         { label: "Tanggal", value: `${shortDate(report.start)} – ${longDate(report.end)}` },
         { label: "Disusun", value: longDate(report.generated_at) },
+        { label: "Status", value: report.lock ? `Final · tutup buku ${longDate(report.lock.locked_at)}` : "Sementara" },
       ]}
     >
       <DocSection number="01" title="Ringkasan">
