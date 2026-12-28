@@ -25,6 +25,7 @@ func SetupFinanceRoutes(r *gin.Engine) {
 		f.POST("/transactions", controllers.CreateFinanceTransaction)
 		f.PUT("/transactions/:id", middleware.RequireFounder, controllers.UpdateFinanceTransaction)
 		f.DELETE("/transactions/:id", middleware.RequireFounder, controllers.DeleteFinanceTransaction)
+		f.GET("/transactions/:id/kuitansi", controllers.GetTransactionKuitansi)
 		f.POST("/transactions/:id/receipt", controllers.UploadTransactionReceipt)
 		f.DELETE("/transactions/:id/receipt", middleware.RequireFounder, controllers.DeleteTransactionReceipt)
 

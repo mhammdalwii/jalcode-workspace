@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from "react";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Paperclip, Pencil, Search, Trash2, Upload, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Paperclip, Pencil, Search, Trash2, Upload, Wallet, FileText } from "lucide-react";
 import toast from "react-hot-toast";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { EmptyState, IconButton, cn, inputClass, rupiah, selectClass, table } from "@/components/ui/kit";
+import KuitansiModal from "@/components/finance/KuitansiModal";
 import { dayLabel, financeRequest, monthRange, uploadReceipt, useFinanceTransactions, type FinanceAccount, type FinanceTransaction, type TxType } from "@/utils/finance";
 
 interface TransactionsPanelProps {
@@ -25,6 +26,7 @@ export default function TransactionsPanel({ month, accounts, isFounder, onEdit, 
   const [accountId, setAccountId] = useState(0);
   const [q, setQ] = useState("");
   const [toDelete, setToDelete] = useState<FinanceTransaction | null>(null);
+  const [kuitansiTx, setKuitansiTx] = useState<FinanceTransaction | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [uploadingId, setUploadingId] = useState<number | null>(null);
   const uploadTarget = useRef<number | null>(null);
@@ -178,6 +180,7 @@ export default function TransactionsPanel({ month, accounts, isFounder, onEdit, 
                               }}
                             />
                           )}
+                          {t.category === "client_payment" && !!t.invoice_id && <IconButton icon={FileText} label="Cetak kuitansi" tone="primary" onClick={() => setKuitansiTx(t)} />}
                           {isFounder && (
                             <>
                               <IconButton icon={Pencil} label="Ubah transaksi" tone="primary" onClick={() => onEdit(t)} />
@@ -203,6 +206,7 @@ export default function TransactionsPanel({ month, accounts, isFounder, onEdit, 
         </>
       )}
 
+      {kuitansiTx && <KuitansiModal transaction={kuitansiTx} signAsFounder={isFounder} onClose={() => setKuitansiTx(null)} />}
       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" onChange={onPickReceipt} />
       <ConfirmModal
         isOpen={!!toDelete}
