@@ -15,6 +15,8 @@ func SetupFinanceRoutes(r *gin.Engine) {
 		f.GET("/meta", controllers.GetFinanceMeta)
 		f.GET("/summary", controllers.GetFinanceSummary)
 		f.GET("/projects", controllers.GetFinanceProjects)
+		f.GET("/report", controllers.GetMonthlyReport)
+		f.GET("/report/export", controllers.ExportMonthlyReport)
 
 		f.GET("/accounts", controllers.GetFinanceAccounts)
 		f.POST("/accounts", middleware.RequireFounder, controllers.CreateFinanceAccount)

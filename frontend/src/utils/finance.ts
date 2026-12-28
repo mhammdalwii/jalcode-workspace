@@ -59,12 +59,20 @@ export interface MonthTotals {
   owner_draw: number;
 }
 
+export interface CategoryTotal {
+  category: string;
+  label: string;
+  type: TxType;
+  business: boolean;
+  amount: number;
+}
+
 export interface FinanceSummary {
   month: MonthTotals;
   total_balance: number;
   safe_balance: number;
   accounts: FinanceAccount[];
-  by_category: { category: string; label: string; type: TxType; business: boolean; amount: number }[];
+  by_category: CategoryTotal[];
   trend: MonthTotals[];
   receivables: { amount: number; count: number };
   commissions_unpaid: { amount: number; count: number; ready_amount: number };
@@ -204,4 +212,55 @@ export interface KuitansiData {
   /** Total dibayar untuk invoice ini sampai (dan termasuk) pembayaran ini. */
   paid_to_date: number;
   remaining_after: number;
+}
+
+/** Laporan keuangan bulanan (GET /api/finance/report?month=YYYY-MM). */
+export interface MonthlyReport {
+  month: string;
+  start: string;
+  end: string;
+  generated_at: string;
+  totals: MonthTotals;
+  previous: MonthTotals;
+  income_by_category: CategoryTotal[];
+  expense_by_category: CategoryTotal[];
+  accounts: { id: number; name: string; type: AccountType; opening: number; in: number; out: number; closing: number }[];
+  income_by_project: { project_id: number | null; title: string; client: string; amount: number }[];
+  /** Sisa invoice yang belum dibayar per akhir bulan. */
+  receivables: { invoice_id: number; invoice_number: string; project_title: string; client: string; due_date: string; amount: number; remaining: number; overdue: boolean }[];
+  invoiced: { count: number; amount: number };
+  tax: { omzet: number; rate: number; pph_final: number; due_date: string };
+  commissions: { paid_count: number; paid_amount: number };
+  transactions: {
+    id: number;
+    date: string;
+    type: TxType;
+    category: string;
+    category_label: string;
+    business: boolean;
+    description: string;
+    account: string;
+    to_account?: string;
+    project?: string;
+    invoice?: string;
+    member?: string;
+    amount: number;
+  }[];
+}
+
+/** Unduh laporan bulanan sebagai file Excel (.xlsx). */
+export async function downloadMonthlyReportXlsx(month: string) {
+  const res = await fetchWithAuth(`${FINANCE_API}/report/export?month=${month}`);
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error(json?.error || "Gagal mengunduh laporan");
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Laporan-Keuangan-${month}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
