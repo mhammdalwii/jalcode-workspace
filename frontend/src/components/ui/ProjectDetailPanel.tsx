@@ -1,17 +1,18 @@
 /* eslint-disable @next/next/no-img-element */
 import { useState, useRef } from "react";
-import { Trash2, Plus, Briefcase, CalendarClock, Pencil, UserRound, Paperclip, FileText, Eye, Printer, FileSignature, ShieldCheck, ClipboardList, FolderKanban, Upload, ListChecks, type LucideIcon } from "lucide-react";
+import { Trash2, Plus, Briefcase, CalendarClock, Pencil, UserRound, Paperclip, FileText, Eye, Printer, FileSignature, ShieldCheck, ClipboardList, FolderKanban, Upload, ListChecks, LayoutTemplate, Save, Handshake, type LucideIcon } from "lucide-react";
 import toast from "react-hot-toast";
 import useSWR, { mutate as globalMutate } from "swr";
 import { useReactToPrint } from "react-to-print";
 
 import { fetchWithAuth } from "@/utils/fetchApi";
 import { useSignatureRequests } from "@/utils/signatures";
+import { QUOTATION_STATUS, useQuotations, type Quotation } from "@/utils/quotations";
 import { Project, Task, Attachment, TaskStatus, TeamMember } from "@/types";
 import TaskStatusSelect from "@/components/ui/TaskStatusSelect";
 import { isTaskDueToday, isTaskOverdue, sortTasks, taskPermissions, taskStatus, tasksKey } from "@/utils/tasks";
 import ConfirmModal from "@/components/ui/ConfirmModal";
-import { Drawer, Badge, Button, IconButton, EmptyState, Avatar, statusTone, formatDate, cn } from "@/components/ui/kit";
+import { Drawer, Badge, Button, IconButton, EmptyState, Avatar, statusTone, formatDate, rupiah, cn } from "@/components/ui/kit";
 import dynamic from "next/dynamic";
 
 // Modal dokumen & tanda tangan cukup berat (react-to-print, signature canvas, template PDF),
@@ -19,6 +20,8 @@ import dynamic from "next/dynamic";
 const QuotationModal = dynamic(() => import("@/components/ui/QuotationModal"), { ssr: false });
 const SignatureRequestsModal = dynamic(() => import("./SignatureRequestsModal"), { ssr: false });
 const SPKModal = dynamic(() => import("./SPKModal"), { ssr: false });
+const ApplyTaskTemplateModal = dynamic(() => import("./ProjectTemplateModals").then((m) => m.ApplyTaskTemplateModal), { ssr: false });
+const SaveAsTemplateModal = dynamic(() => import("./ProjectTemplateModals").then((m) => m.SaveAsTemplateModal), { ssr: false });
 const BASTModal = dynamic(() => import("./BASTModal"), { ssr: false });
 const RequirementModal = dynamic(() => import("./RequirementModal"), { ssr: false });
 const TaskModal = dynamic(() => import("./TaskModal"), { ssr: false });
@@ -119,6 +122,10 @@ export default function ProjectDetailPanel({ isOpen, onClose, project: baseProje
   const fileInputRef = useRef<HTMLInputElement>(null);
   const spkPrintRef = useRef<HTMLDivElement>(null);
   const [isQuotationModalOpen, setIsQuotationModalOpen] = useState(false);
+  // Penawaran tersimpan yang sedang dibuka (null = penawaran baru)
+  const [openQuotation, setOpenQuotation] = useState<Quotation | null>(null);
+  const { quotations } = useQuotations({ project_id: baseProject?.id }, isOpen && isAdmin && !!baseProject);
+  const [templateModal, setTemplateModal] = useState<"apply" | "save" | null>(null);
   const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
   // Member hanya menerima dokumen yang ia tanda tangani sebagai pihak Jalcode
   const signatures = useSignatureRequests(isOpen ? baseProject?.id : null);
@@ -260,7 +267,12 @@ export default function ProjectDetailPanel({ isOpen, onClose, project: baseProje
 
   const allDocActions: { icon: LucideIcon; title: string; description: string; tone: string; onClick: () => void; adminOnly?: boolean }[] = [
     { icon: ClipboardList, title: "Analisis Kebutuhan", description: "Dokumen requirement proyek", tone: "bg-violet-50 text-violet-600", onClick: () => setIsRequirementModalOpen(true) },
-    { icon: FileText, title: "Buat Quotation", description: "Penawaran harga untuk klien", tone: "bg-primary/[0.07] text-primary", onClick: () => setIsQuotationModalOpen(true), adminOnly: true },
+    { icon: FileText, title: "Buat Quotation", description: "Penawaran harga untuk klien", tone: "bg-primary/[0.07] text-primary", onClick: () => {
+        setOpenQuotation(null);
+        setIsQuotationModalOpen(true);
+      },
+      adminOnly: true,
+    },
     { icon: Printer, title: "Cetak SPK", description: "Surat perintah kerja", tone: "bg-slate-100 text-slate-700", onClick: () => setIsSPKModalOpen(true), adminOnly: true },
     { icon: ShieldCheck, title: "Serah Terima (BAST)", description: "Berita acara serah terima", tone: "bg-amber-50 text-amber-600", onClick: () => setIsBASTModalOpen(true), adminOnly: true },
     { icon: FileSignature, title: "Tanda tangan dokumen", description: signatureSummary, tone: needsMySignature > 0 ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-600", onClick: () => setIsSignatureModalOpen(true), adminOnly: !hasSignatureDocs },
@@ -274,7 +286,7 @@ export default function ProjectDetailPanel({ isOpen, onClose, project: baseProje
         onClose={onClose}
         width="xl"
         // Kunci Esc/klik latar selama ada modal anak terbuka agar panel tidak ikut tertutup.
-        locked={deleteModal.isOpen || taskModal.open || isQuotationModalOpen || isRequirementModalOpen || isSignatureModalOpen || isSPKModalOpen || isBASTModalOpen}
+        locked={deleteModal.isOpen || taskModal.open || !!templateModal || isQuotationModalOpen || isRequirementModalOpen || isSignatureModalOpen || isSPKModalOpen || isBASTModalOpen}
         icon={FolderKanban}
         title={project.title}
         description={
@@ -301,6 +313,35 @@ export default function ProjectDetailPanel({ isOpen, onClose, project: baseProje
               <DocAction key={a.title} {...a} />
             ))}
           </div>
+          {isAdmin && quotations.length > 0 && (
+            <div className="mt-3 rounded-2xl border border-slate-200/70 bg-surface p-3 shadow-sm">
+              <p className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold text-slate-500">
+                <Handshake size={14} /> Penawaran tersimpan
+              </p>
+              <ul className="divide-y divide-slate-100">
+                {quotations.map((q) => (
+                  <li key={q.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenQuotation(q);
+                        setIsQuotationModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-3 rounded-lg px-1 py-2 text-left transition hover:bg-slate-50"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-slate-900">{q.number}</span>
+                        <span className="block truncate text-xs text-slate-500">
+                          {q.service || "Penawaran"} · {rupiah(q.total)}
+                        </span>
+                      </span>
+                      <Badge tone={QUOTATION_STATUS[q.status].tone}>{QUOTATION_STATUS[q.status].label}</Badge>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
 
         {/* --- BAGIAN 2: TUGAS --- */}
@@ -316,9 +357,19 @@ export default function ProjectDetailPanel({ isOpen, onClose, project: baseProje
             }
             action={
               canEdit ? (
-                <Button variant="secondary" size="sm" icon={Plus} onClick={() => setTaskModal({ open: true, task: null })}>
-                  Tugas baru
-                </Button>
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  {isAdmin && (
+                    <>
+                      {totalTasks > 0 && <IconButton icon={Save} label="Simpan tugas proyek ini jadi template" onClick={() => setTemplateModal("save")} />}
+                      <Button variant="ghost" size="sm" icon={LayoutTemplate} onClick={() => setTemplateModal("apply")}>
+                        Pakai template
+                      </Button>
+                    </>
+                  )}
+                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => setTaskModal({ open: true, task: null })}>
+                    Tugas baru
+                  </Button>
+                </div>
               ) : undefined
             }
           />
@@ -486,7 +537,23 @@ export default function ProjectDetailPanel({ isOpen, onClose, project: baseProje
         onConfirm={executeDelete}
       />
 
-      {isQuotationModalOpen && <QuotationModal isOpen onClose={() => setIsQuotationModalOpen(false)} project={project} isFounder={isFounder} />}
+      {isQuotationModalOpen && (
+        <QuotationModal
+          isOpen
+          onClose={() => {
+            setIsQuotationModalOpen(false);
+            setOpenQuotation(null);
+          }}
+          project={project}
+          isFounder={isFounder}
+          quotation={openQuotation}
+          onSaved={setOpenQuotation}
+        />
+      )}
+      {templateModal === "apply" && (
+        <ApplyTaskTemplateModal project={project} members={project.team_members?.length ? project.team_members : teams} onClose={() => setTemplateModal(null)} onApplied={refreshTasks} />
+      )}
+      {templateModal === "save" && <SaveAsTemplateModal project={project} onClose={() => setTemplateModal(null)} />}
       {taskModal.open && (
         <TaskModal
           isOpen

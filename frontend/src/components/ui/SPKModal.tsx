@@ -11,6 +11,7 @@ import SignLinkDialog from "@/components/ui/SignLinkDialog";
 import IssuerSignatureNote from "@/components/ui/IssuerSignatureNote";
 import { createSignatureRequest, docProject, useMySignature, type SignatureRequest } from "@/utils/signatures";
 import { useCompany } from "@/utils/company";
+import { useQuotations } from "@/utils/quotations";
 
 interface SPKModalProps {
   isOpen: boolean;
@@ -52,6 +53,21 @@ export default function SPKModal({ isOpen, onClose, project, currentUserId, isFo
     revisions: 3,
     maintenance: 3,
   });
+
+  // Nilai awal diambil dari penawaran yang sudah diterima klien (sekali, saat datanya tiba)
+  const { quotations: accepted } = useQuotations({ project_id: project?.id, status: "accepted" }, isOpen && !!project);
+  const acceptedQuotation = accepted[0] ?? null;
+  const [prefilledFrom, setPrefilledFrom] = useState<number | null>(null);
+  if (acceptedQuotation && prefilledFrom !== acceptedQuotation.id) {
+    setPrefilledFrom(acceptedQuotation.id);
+    const days = acceptedQuotation.items.reduce((sum, it) => sum + (Number.parseInt(it.duration, 10) || 0), 0);
+    setSpkData((prev) => ({
+      ...prev,
+      cost: acceptedQuotation.total > 0 ? acceptedQuotation.total : prev.cost,
+      maintenance: acceptedQuotation.maintenance || prev.maintenance,
+      duration: days > 0 ? String(days) : prev.duration,
+    }));
+  }
 
   // Menyimpan ID Anggota Tim yang dipilih sebagai Penanggung Jawab
   const [selectedPjId, setSelectedPjId] = useState<number>(0);
@@ -173,7 +189,7 @@ export default function SPKModal({ isOpen, onClose, project, currentUserId, isFo
 
           <FormSection title="Nilai & waktu">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="Biaya total proyek (Rp)">
+              <Field label="Biaya total proyek (Rp)" hint={acceptedQuotation ? `Dari penawaran ${acceptedQuotation.number} yang diterima (${rupiah(acceptedQuotation.total)}).` : undefined}>
                 <CurrencyInput value={spkData.cost} onChange={(val) => setSpkData({ ...spkData, cost: val })} className={cn(inputClass(), "tabular-nums")} placeholder="Contoh: 5.000.000" />
               </Field>
               <Field label="Waktu pengerjaan (hari)" htmlFor="spk-duration">

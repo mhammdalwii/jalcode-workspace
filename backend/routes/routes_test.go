@@ -26,6 +26,7 @@ func TestAllRoutesRegisterWithoutConflict(t *testing.T) {
 	SetupNotificationRoutes(r)
 	SetupSignatureRoutes(r)
 	SetupFinanceRoutes(r)
+	SetupQuotationRoutes(r)
 
 	want := map[string]bool{
 		"GET /api/tasks/:id/comments":                  false,
