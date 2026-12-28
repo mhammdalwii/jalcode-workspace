@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useSWRConfig } from "swr";
-import { ChevronLeft, ChevronRight, HandCoins, Landmark, Plus, Receipt, Settings2, ShieldCheck, TrendingDown, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileBarChart, HandCoins, Landmark, Plus, Receipt, Settings2, ShieldCheck, TrendingDown, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
 import { Button, EmptyState, cn, rupiah } from "@/components/ui/kit";
 import type { Invoice, Project, TeamMember } from "@/types";
 import { currentMonth, isFinanceKey, monthLabel, shiftMonth, useFinanceAccounts, useFinanceMeta, useFinanceSummary, type FinanceTransaction, type MonthTotals } from "@/utils/finance";
 import AccountsModal, { ACCOUNT_ICON } from "./AccountsModal";
 import CommissionsPanel from "./CommissionsPanel";
+import MonthlyReportModal from "./MonthlyReportModal";
 import ProjectProfitPanel from "./ProjectProfitPanel";
 import TransactionModal, { type TransactionPreset } from "./TransactionModal";
 import TransactionsPanel from "./TransactionsPanel";
@@ -29,6 +30,7 @@ export default function FinanceView({ isFounder, projects, invoices, teams, onIn
   const [tab, setTab] = useState<Tab>("transactions");
   const [txModal, setTxModal] = useState<{ editing?: FinanceTransaction | null; preset?: TransactionPreset } | null>(null);
   const [accountsOpen, setAccountsOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const { mutate } = useSWRConfig();
   const { data: summary, error } = useFinanceSummary(month);
   const { accounts } = useFinanceAccounts();
@@ -62,6 +64,9 @@ export default function FinanceView({ isFounder, projects, invoices, teams, onIn
           <IconNav label="Bulan berikutnya" icon={ChevronRight} onClick={() => setMonth(shiftMonth(month, 1))} disabled={isThisMonth} />
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" icon={FileBarChart} onClick={() => setReportOpen(true)} disabled={!hasAccounts}>
+            Laporan bulanan
+          </Button>
           {isFounder && (
             <Button variant="secondary" icon={Settings2} onClick={() => setAccountsOpen(true)}>
               Rekening
@@ -191,6 +196,7 @@ export default function FinanceView({ isFounder, projects, invoices, teams, onIn
           onSaved={refresh}
         />
       )}
+      {reportOpen && <MonthlyReportModal month={month} onClose={() => setReportOpen(false)} />}
       {accountsOpen && <AccountsModal accounts={accounts} onClose={() => setAccountsOpen(false)} onChanged={refresh} />}
     </div>
   );
