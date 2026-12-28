@@ -10,6 +10,8 @@ interface TransactionsPanelProps {
   month: string;
   accounts: FinanceAccount[];
   isFounder: boolean;
+  /** Bulan ini sudah tutup buku: transaksi tidak bisa diubah/dihapus. */
+  locked?: boolean;
   onEdit: (tx: FinanceTransaction) => void;
   onChanged: () => void;
 }
@@ -21,7 +23,7 @@ const TYPE_STYLE: Record<TxType, { icon: typeof ArrowDownLeft; tone: string; sig
 };
 
 /** Daftar transaksi kas pada bulan terpilih, dengan filter jenis, rekening, dan pencarian keterangan. */
-export default function TransactionsPanel({ month, accounts, isFounder, onEdit, onChanged }: TransactionsPanelProps) {
+export default function TransactionsPanel({ month, accounts, isFounder, locked, onEdit, onChanged }: TransactionsPanelProps) {
   const [type, setType] = useState<"" | TxType>("");
   const [accountId, setAccountId] = useState(0);
   const [q, setQ] = useState("");
@@ -181,7 +183,7 @@ export default function TransactionsPanel({ month, accounts, isFounder, onEdit, 
                             />
                           )}
                           {t.category === "client_payment" && !!t.invoice_id && <IconButton icon={FileText} label="Cetak kuitansi" tone="primary" onClick={() => setKuitansiTx(t)} />}
-                          {isFounder && (
+                          {isFounder && !locked && (
                             <>
                               <IconButton icon={Pencil} label="Ubah transaksi" tone="primary" onClick={() => onEdit(t)} />
                               <IconButton icon={Trash2} label="Hapus transaksi" tone="danger" onClick={() => setToDelete(t)} />

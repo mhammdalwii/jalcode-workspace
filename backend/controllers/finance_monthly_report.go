@@ -80,6 +80,8 @@ type monthlyReport struct {
 	Tax         gin.H               `json:"tax"`
 	Commissions gin.H               `json:"commissions"`
 	Txs         []reportTransaction `json:"transactions"`
+	// Lock: data tutup buku bila bulan ini sudah dikunci (laporan final), nil bila masih sementara.
+	Lock gin.H `json:"lock"`
 }
 
 func monthTotalsBetween(db *gorm.DB, start, end time.Time) (monthTotals, []categoryTotal) {
@@ -228,6 +230,11 @@ func buildMonthlyReport(db *gorm.DB, start time.Time) (monthlyReport, error) {
 		} else {
 			rep.Expense = append(rep.Expense, c)
 		}
+	}
+
+	var lock models.FinancePeriodLock
+	if db.Preload("LockedBy").Where("month = ?", rep.Month).First(&lock).Error == nil {
+		rep.Lock = lockJSON(lock)
 	}
 
 	accounts, err := accountFlows(db, start, end)

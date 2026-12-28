@@ -190,7 +190,13 @@ func idMonthLabel(month string) string {
 func monthlyReportXLSX(rep monthlyReport) ([]byte, error) {
 	sum := &xlsxSheet{name: "Ringkasan", widths: []float64{36, 22, 22, 22, 22}}
 	sum.add(xStyled("Laporan Keuangan "+idMonthLabel(rep.Month), xsTitle))
-	sum.add(xStyled(fmt.Sprintf("Periode %s s.d. %s · dibuat %s", rep.Start, rep.End, rep.GeneratedAt.Format("02/01/2006 15:04")), xsMuted))
+	status := "Sementara (bulan belum tutup buku)"
+	if rep.Lock != nil {
+		if at, ok := rep.Lock["locked_at"].(time.Time); ok {
+			status = "Final (tutup buku " + at.Format("02/01/2006") + ")"
+		}
+	}
+	sum.add(xStyled(fmt.Sprintf("Periode %s s.d. %s · dibuat %s · %s", rep.Start, rep.End, rep.GeneratedAt.Format("02/01/2006 15:04"), status), xsMuted))
 	sum.blank()
 
 	t := rep.Totals

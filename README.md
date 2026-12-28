@@ -139,7 +139,33 @@ Script ada di `backend/scripts/` dan ikut ter-deploy ke VPS.
 bash ~/jalcode-workspace/backend/scripts/backup.sh
 ```
 
-Jalankan sekali secara manual dulu untuk memastikan berhasil (sekaligus membuat foldernya). Setelah itu pasang backup otomatis setiap hari jam 02:00: jalankan `crontab -e` di VPS lalu tambahkan
+**Backup otomatis** berjalan lewat workflow [`.github/workflows/backup.yml`](.github/workflows/backup.yml) setiap hari jam 02:00 WIB (bisa juga dijalankan manual dari tab **Actions → Backup Database → Run workflow**). Workflow memakai secret SSH yang sama dengan deploy, lalu menjalankan `backup.sh` di VPS. Jika backup gagal, GitHub mengirim email "workflow run failed", jadi backup yang berhenti diam-diam langsung ketahuan.
+
+Salinan di luar VPS selalu **terenkripsi** (AES-256, openssl) dengan secret repo `BACKUP_PASSPHRASE` (**Settings → Secrets and variables → Actions → Secrets**). Isi dengan passphrase panjang dan acak, lalu simpan juga di password manager: tanpa passphrase ini backup di luar VPS tidak bisa dibuka. Passphrase dikirim ke VPS lewat stdin dan tidak disimpan di VPS. Dengan secret ini:
+
+- **GitHub:** dump database terbaru disimpan sebagai artifact workflow selama 14 hari.
+- **Google Drive** (jika variable repo `BACKUP_RCLONE_REMOTE` diisi, lihat di bawah): database dan uploads dienkripsi di VPS lalu dikirim ke folder Drive; file lebih tua dari 14 hari dihapus.
+
+Tanpa `BACKUP_PASSPHRASE`, backup hanya tersimpan di VPS dan workflow menampilkan peringatan. Jika `BACKUP_RCLONE_REMOTE` diisi tetapi passphrase kosong, backup ditandai gagal dan tidak ada yang dikirim tanpa enkripsi.
+
+**Menyambungkan Google Drive** (sekali saja):
+
+1. Pastikan folder tujuan di Drive aksesnya **Dibatasi** (bukan "Siapa saja yang memiliki link"). Catat ID folder dari URL-nya (`drive.google.com/drive/folders/<ID>`).
+2. Di VPS, pasang rclone: `curl https://rclone.org/install.sh | sudo bash`.
+3. Di VPS, jalankan `rclone config` lalu pilih: `n` (remote baru) → nama `gdrive` → storage `drive` → `client_id` dan `client_secret` kosongkan → scope `1` (akses penuh, agar folder yang dibuat manual bisa dipakai) → `root_folder_id` isi ID folder tadi → `service_account_file` kosongkan → advanced config `n` → auto config `n`. rclone menampilkan perintah `rclone authorize "drive" "..."`: jalankan di laptop yang punya browser (pasang rclone di laptop dulu), login dengan akun Google pemilik folder, lalu tempel token yang dihasilkan ke VPS → shared drive `n` → `y`.
+4. Uji di VPS: `rclone touch gdrive:tes.txt`, pastikan `tes.txt` muncul di folder Drive, lalu `rclone deletefile gdrive:tes.txt`.
+5. Di GitHub, tambahkan variable repo `BACKUP_RCLONE_REMOTE` = `gdrive:` (**Settings → Secrets and variables → Actions → Variables**).
+6. Jalankan **Actions → Backup Database → Run workflow** dan pastikan file `db_*.dump.enc` dan `uploads_*.tar.gz.enc` muncul di Drive.
+
+Membuka salinan terenkripsi (dari folder Drive, atau artifact `jalcode-db-<nomor>` di halaman run workflow yang sudah diekstrak):
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in db_<tanggal>.dump.enc -out db_<tanggal>.dump
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in uploads_<tanggal>.tar.gz.enc -out uploads_<tanggal>.tar.gz
+# passphrase diminta; hasilnya bisa dipakai dengan restore.sh di bawah
+```
+
+Catatan: GitHub menonaktifkan workflow terjadwal jika repo tidak ada aktivitas selama 60 hari. Jika sebelumnya sudah memasang cron di VPS, cron itu boleh tetap ada (backup tidak berjalan bersamaan karena dikunci `flock`) atau dihapus. Alternatif tanpa GitHub Actions: jalankan `crontab -e` di VPS lalu tambahkan
 
 ```cron
 0 2 * * * bash $HOME/jalcode-workspace/backend/scripts/backup.sh >> $HOME/backups/jalcode/backup.log 2>&1
@@ -151,7 +177,7 @@ Pengaturan opsional (tulis di depan perintah pada baris cron, mis. `RETENTION_DA
 | ----------------- | ------------------------------------------------------------------ | -------------------- |
 | `BACKUP_DIR`      | Folder tujuan                                                      | `~/backups/jalcode`  |
 | `RETENTION_DAYS`  | Backup lebih tua dari N hari dihapus                               | `14`                 |
-| `RCLONE_REMOTE`   | Salin juga ke luar VPS lewat [rclone](https://rclone.org), mis. `gdrive:jalcode-backup` | kosong |
+| `RCLONE_REMOTE`   | Salin juga ke luar VPS lewat [rclone](https://rclone.org), mis. `gdrive:`. Wajib bersama `BACKUP_PASSPHRASE` (file dienkripsi sebelum dikirim) | kosong |
 | `HEALTHCHECK_URL` | Di-ping saat backup sukses / gagal (mis. healthchecks.io), agar ada notifikasi jika backup berhenti | kosong |
 
 User dan nama database diambil dari environment container `jalcode-postgres`, jadi tidak ada password di script.

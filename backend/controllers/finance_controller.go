@@ -238,6 +238,11 @@ func UpdateFinanceAccount(c *gin.Context) {
 		return
 	}
 	oldOpening := a.OpeningBalance
+	// Saldo awal memengaruhi saldo semua bulan, termasuk yang sudah tutup buku.
+	if in.OpeningBalance != oldOpening && anyMonthLocked(config.DB) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Saldo awal tidak bisa diubah karena sudah ada bulan yang tutup buku. Catat selisihnya sebagai transaksi di bulan berjalan."})
+		return
+	}
 	a.Name, a.Type, a.OpeningBalance, a.Archived = in.Name, in.Type, in.OpeningBalance, in.Archived
 	if err := config.DB.Save(&a).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan rekening"})
@@ -401,6 +406,15 @@ func buildTransaction(db *gorm.DB, in txInput, tx *models.FinanceTransaction, ex
 	}
 	if date.After(todayLocal()) {
 		return "Tanggal tidak boleh melewati hari ini"
+	}
+	// Tutup buku: tanggal baru maupun tanggal lama transaksi tidak boleh di bulan yang terkunci.
+	if existing != nil {
+		if msg := lockedMonthMsg(db, existing.Date); msg != "" {
+			return msg
+		}
+	}
+	if msg := lockedMonthMsg(db, date); msg != "" {
+		return msg
 	}
 
 	// Rekening arsip tidak dipakai untuk transaksi baru, tapi transaksi lamanya tetap bisa diubah.
@@ -746,6 +760,10 @@ func deleteTransaction(db *gorm.DB, t models.FinanceTransaction) error {
 func DeleteFinanceTransaction(c *gin.Context) {
 	t, ok := loadTransaction(c)
 	if !ok {
+		return
+	}
+	if msg := lockedMonthMsg(config.DB, t.Date); msg != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
 	}
 	if err := config.DB.Transaction(func(db *gorm.DB) error { return deleteTransaction(db, t) }); err != nil {

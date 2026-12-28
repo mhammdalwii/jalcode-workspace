@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useSWRConfig } from "swr";
-import { ChevronLeft, ChevronRight, FileBarChart, HandCoins, Landmark, Plus, Receipt, Settings2, ShieldCheck, TrendingDown, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
-import { Button, EmptyState, cn, rupiah } from "@/components/ui/kit";
+import { ChevronLeft, ChevronRight, FileBarChart, HandCoins, Lock, LockOpen, Landmark, Plus, Receipt, Settings2, ShieldCheck, TrendingDown, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
+import toast from "react-hot-toast";
+import ConfirmModal from "@/components/ui/ConfirmModal";
+import { Badge, Button, EmptyState, cn, rupiah } from "@/components/ui/kit";
 import type { Invoice, Project, TeamMember } from "@/types";
-import { currentMonth, isFinanceKey, monthLabel, shiftMonth, useFinanceAccounts, useFinanceMeta, useFinanceSummary, type FinanceTransaction, type MonthTotals } from "@/utils/finance";
+import { currentMonth, dayLabel, financeRequest, isFinanceKey, monthLabel, shiftMonth, useFinanceAccounts, useFinanceLocks, useFinanceMeta, useFinanceSummary, type FinanceTransaction, type MonthTotals } from "@/utils/finance";
 import AccountsModal, { ACCOUNT_ICON } from "./AccountsModal";
 import CommissionsPanel from "./CommissionsPanel";
 import MonthlyReportModal from "./MonthlyReportModal";
@@ -31,6 +33,9 @@ export default function FinanceView({ isFounder, projects, invoices, teams, onIn
   const [txModal, setTxModal] = useState<{ editing?: FinanceTransaction | null; preset?: TransactionPreset } | null>(null);
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [lockAction, setLockAction] = useState<"lock" | "unlock" | null>(null);
+  const [lockBusy, setLockBusy] = useState(false);
+  const { locks } = useFinanceLocks();
   const { mutate } = useSWRConfig();
   const { data: summary, error } = useFinanceSummary(month);
   const { accounts } = useFinanceAccounts();
@@ -42,6 +47,23 @@ export default function FinanceView({ isFounder, projects, invoices, teams, onIn
   };
 
   const isThisMonth = month === currentMonth();
+  const lock = locks.find((l) => l.month === month) ?? null;
+  const canLock = month < currentMonth();
+
+  const toggleLock = async () => {
+    setLockBusy(true);
+    try {
+      if (lockAction === "lock") await financeRequest("/locks", "POST", { month });
+      else await financeRequest(`/locks/${month}`, "DELETE");
+      toast.success(lockAction === "lock" ? `Buku ${monthLabel(month)} ditutup` : `Kunci ${monthLabel(month)} dibuka`);
+      setLockAction(null);
+      void mutate(isFinanceKey);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengubah status tutup buku");
+    } finally {
+      setLockBusy(false);
+    }
+  };
   const m = summary?.month;
   const hasAccounts = accounts.length > 0;
   const unpaid = summary?.commissions_unpaid;
@@ -63,10 +85,22 @@ export default function FinanceView({ isFounder, projects, invoices, teams, onIn
           <span className="min-w-36 px-2 text-center text-sm font-semibold capitalize text-slate-800">{monthLabel(month)}</span>
           <IconNav label="Bulan berikutnya" icon={ChevronRight} onClick={() => setMonth(shiftMonth(month, 1))} disabled={isThisMonth} />
         </div>
+        {lock && (
+          <span className="self-start sm:mr-auto sm:self-center" title={`Ditutup ${dayLabel(lock.locked_at.slice(0, 10))}${lock.locked_by_name ? ` oleh ${lock.locked_by_name}` : ""}`}>
+            <Badge tone="gray">
+              <Lock size={12} /> Buku ditutup
+            </Badge>
+          </span>
+        )}
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" icon={FileBarChart} onClick={() => setReportOpen(true)} disabled={!hasAccounts}>
             Laporan bulanan
           </Button>
+          {isFounder && canLock && hasAccounts && (
+            <Button variant="secondary" icon={lock ? LockOpen : Lock} onClick={() => setLockAction(lock ? "unlock" : "lock")}>
+              {lock ? "Buka kunci" : "Tutup buku"}
+            </Button>
+          )}
           {isFounder && (
             <Button variant="secondary" icon={Settings2} onClick={() => setAccountsOpen(true)}>
               Rekening
@@ -178,7 +212,7 @@ export default function FinanceView({ isFounder, projects, invoices, teams, onIn
             </button>
           ))}
         </div>
-        {tab === "transactions" && <TransactionsPanel month={month} accounts={accounts} isFounder={isFounder} onEdit={(t) => setTxModal({ editing: t })} onChanged={refresh} />}
+        {tab === "transactions" && <TransactionsPanel month={month} accounts={accounts} isFounder={isFounder} locked={!!lock} onEdit={(t) => setTxModal({ editing: t })} onChanged={refresh} />}
         {tab === "commissions" && <CommissionsPanel accounts={accounts} isFounder={isFounder} onChanged={refresh} />}
         {tab === "projects" && <ProjectProfitPanel onOpenProject={onOpenProject} />}
       </Card>
@@ -196,6 +230,19 @@ export default function FinanceView({ isFounder, projects, invoices, teams, onIn
           onSaved={refresh}
         />
       )}
+      <ConfirmModal
+        isOpen={!!lockAction}
+        onClose={() => setLockAction(null)}
+        onConfirm={toggleLock}
+        title={lockAction === "lock" ? `Tutup buku ${monthLabel(month)}?` : `Buka kunci ${monthLabel(month)}?`}
+        message={
+          lockAction === "lock"
+            ? "Transaksi bulan ini tidak bisa lagi ditambah, diubah, atau dihapus, dan laporan bulanannya ditandai final. Anda bisa membuka kuncinya lagi bila perlu koreksi."
+            : "Transaksi bulan ini bisa diubah lagi, dan laporan yang sudah dicetak mungkin tidak sama lagi dengan data. Tindakan ini tercatat di Riwayat Tim."
+        }
+        confirmText={lockAction === "lock" ? "Ya, tutup buku" : "Ya, buka kunci"}
+        isLoading={lockBusy}
+      />
       {reportOpen && <MonthlyReportModal month={month} onClose={() => setReportOpen(false)} />}
       {accountsOpen && <AccountsModal accounts={accounts} onClose={() => setAccountsOpen(false)} onChanged={refresh} />}
     </div>

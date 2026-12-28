@@ -74,6 +74,7 @@ func main() {
 		&models.MemberSignature{},
 		&models.FinanceAccount{},
 		&models.FinanceTransaction{},
+		&models.FinancePeriodLock{},
 		&models.Notification{},
 	)
 

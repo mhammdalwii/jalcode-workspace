@@ -1,0 +1,93 @@
+name: Backup Database
+
+# Backup harian otomatis: menjalankan backend/scripts/backup.sh di VPS (database + uploads,
+# disimpan di ~/backups/jalcode dengan retensi 14 hari). Jika gagal, GitHub mengirim email
+# notifikasi workflow gagal, jadi backup yang berhenti diam-diam langsung ketahuan.
+#
+# Salinan di luar VPS (opsional), selalu terenkripsi dengan secret BACKUP_PASSPHRASE (AES-256, openssl):
+# - Google Drive: isi variable repo BACKUP_RCLONE_REMOTE (mis. "gdrive:") dan pasang rclone di VPS.
+#   Database + uploads dienkripsi di VPS lalu dikirim lewat rclone.
+# - GitHub: dump database terbaru disimpan sebagai artifact workflow selama 14 hari.
+# Cara membuka: lihat bagian "Backup dan restore" di README.
+
+on:
+  schedule:
+    - cron: "0 19 * * *" # 02:00 WIB
+  workflow_dispatch:
+
+concurrency:
+  group: backup-db
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USERNAME: ${{ secrets.VPS_USERNAME }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      RCLONE_REMOTE: ${{ vars.BACKUP_RCLONE_REMOTE }}
+    steps:
+      - name: Siapkan SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_vps
+          chmod 600 ~/.ssh/id_vps
+          ssh-keyscan -p 22 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          cat > ~/.ssh/config <<EOF
+          Host vps
+            HostName $VPS_HOST
+            User $VPS_USERNAME
+            Port 22
+            IdentityFile ~/.ssh/id_vps
+            ServerAliveInterval 30
+          EOF
+
+      - name: Jalankan backup di VPS
+        run: |
+          set -euo pipefail
+          if [ -n "$RCLONE_REMOTE" ] && [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::BACKUP_RCLONE_REMOTE diisi tapi secret BACKUP_PASSPHRASE kosong. Backup tidak dikirim keluar VPS tanpa enkripsi."
+            exit 1
+          fi
+          # Passphrase dikirim lewat stdin (bukan argumen perintah) agar tidak terlihat di daftar proses VPS.
+          printf '%s' "$BACKUP_PASSPHRASE" | ssh vps "BACKUP_PASSPHRASE=\$(cat) RCLONE_REMOTE=$(printf '%q' "$RCLONE_REMOTE") bash ~/jalcode-workspace/backend/scripts/backup.sh"
+
+      - name: Ambil salinan database terenkripsi
+        if: env.BACKUP_PASSPHRASE != ''
+        run: |
+          set -euo pipefail
+          latest=$(ssh vps 'ls -1t ~/backups/jalcode/db_*.dump | head -n 1')
+          name="$(basename "$latest").enc"
+          mkdir -p out
+          # Isi dump hanya lewat SSH lalu langsung dienkripsi; versi tanpa enkripsi tidak pernah ditulis ke disk runner.
+          ssh vps "cat '$latest'" | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE -out "out/$name"
+          size=$(stat -c %s "out/$name")
+          if [ "$size" -lt 1024 ]; then echo "Salinan terlalu kecil ($size byte), ada yang salah ❌"; exit 1; fi
+          # Pastikan bisa dibuka kembali dengan passphrase yang sama.
+          magic=$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE -in "out/$name" 2>/dev/null | head -c 5 || true)
+          if [ "$magic" != "PGDMP" ]; then echo "Salinan tidak bisa dibuka kembali ❌"; exit 1; fi
+          echo "Salinan terenkripsi: $name ($(du -h "out/$name" | cut -f1)) ✅"
+
+      - name: Simpan salinan sebagai artifact
+        if: env.BACKUP_PASSPHRASE != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: jalcode-db-${{ github.run_number }}
+          path: out/*.enc
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Ingatkan salinan di luar VPS
+        if: env.BACKUP_PASSPHRASE == ''
+        run: echo "::warning::Backup hanya tersimpan di VPS. Isi secret BACKUP_PASSPHRASE agar salinan terenkripsi juga disimpan di GitHub."
+
+      - name: Bersihkan kunci SSH
+        if: always()
+        run: rm -f ~/.ssh/id_vps
