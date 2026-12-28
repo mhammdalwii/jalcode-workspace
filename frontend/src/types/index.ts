@@ -110,7 +110,9 @@ export type NotificationType =
   | "content_due_soon"
   | "content_overdue"
   | "document_sign_needed"
-  | "document_signed";
+  | "document_signed"
+  | "invoice_due_soon"
+  | "invoice_overdue";
 
 export interface AppNotification {
   id: number;
@@ -120,6 +122,7 @@ export interface AppNotification {
   task_id?: number | null;
   project_id?: number | null;
   content_id?: number | null;
+  invoice_id?: number | null;
   actor?: { id: number; name: string } | null;
   read_at?: string | null;
   created_at: string;
@@ -195,6 +198,10 @@ export interface Invoice {
   /** Total pembayaran yang tercatat di kas & sisanya (0 bila lunas). */
   paid_amount?: number;
   remaining_amount?: number;
+  /** Invoice termin dari SPK (0/kosong = invoice biasa). */
+  termin_no?: number;
+  termin_total?: number;
+  termin_label?: string;
 }
 
 export interface InvoiceItem {

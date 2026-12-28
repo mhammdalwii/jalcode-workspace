@@ -43,7 +43,15 @@ type Invoice struct {
 	Notes         string        `json:"notes"`
 	Items         []InvoiceItem `json:"items" gorm:"foreignKey:InvoiceID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	CreatedAt     time.Time     `json:"created_at"`
+	// Invoice termin yang dibuat dari SPK (0 = invoice biasa). Termin yang belum waktunya ditagih
+	// berstatus Draft: tidak dihitung piutang dan tidak diingatkan sampai diterbitkan.
+	TerminNo    int    `json:"termin_no"`
+	TerminTotal int    `json:"termin_total"`
+	TerminLabel string `json:"termin_label" gorm:"size:120"`
 }
+
+// InvoiceStatusDraft: invoice belum diterbitkan ke klien.
+const InvoiceStatusDraft = "Draft"
 
 func (i *Invoice) AfterSave(tx *gorm.DB) (err error) {
 	if config.RDB != nil {

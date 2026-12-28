@@ -510,7 +510,7 @@ export default function ProjectDetailPanel({ isOpen, onClose, project: baseProje
           onChanged={() => void signatures.mutate()}
         />
       )}
-      {isSPKModalOpen && <SPKModal isOpen onClose={() => setIsSPKModalOpen(false)} project={project} currentUserId={currentUserId} isFounder={isFounder} onRequested={() => void signatures.mutate()} />}
+      {isSPKModalOpen && <SPKModal isOpen onClose={() => setIsSPKModalOpen(false)} project={project} currentUserId={currentUserId} isFounder={isFounder} onRequested={() => void signatures.mutate()} onInvoicesCreated={refreshDashboard} />}
       {isBASTModalOpen && <BASTModal isOpen onClose={() => setIsBASTModalOpen(false)} project={project} isFounder={isFounder} onRequested={() => void signatures.mutate()} />}
     </>
   );

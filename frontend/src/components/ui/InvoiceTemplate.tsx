@@ -23,8 +23,11 @@ const formatDate = (dateString?: string) => {
   return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "-";
 };
 
-const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, termin, client, issuerSignature }, ref) => {
+const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, termin: terminProp, client, issuerSignature }, ref) => {
   const company = companyFromAgency(agency);
+  // Label termin: dari prop, atau dari invoice termin yang dibuat dari SPK
+  const termin = terminProp ?? (invoice?.termin_no && invoice.termin_total ? { current: invoice.termin_no, total: invoice.termin_total, label: invoice.termin_label } : undefined);
+  const isDraft = invoice?.status?.toLowerCase() === "draft";
 
   const paid = invoice?.paid_amount ?? 0;
   const remaining = invoice?.remaining_amount ?? invoice?.amount ?? 0;
@@ -50,6 +53,7 @@ const InvoiceTemplate = forwardRef<HTMLDivElement, Props>(({ invoice, agency, te
           ]}
           badge={
             <>
+              {isDraft && <span className="doc-mono rounded border-2 border-doc-muted px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-doc-muted">Draf</span>}
               {isPaidOff && <span className="doc-mono rounded border-2 border-emerald-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700">Lunas</span>}
               {termin && (
                 <span className="doc-mono rounded bg-doc-mist px-2 py-0.5 text-[9.5px] uppercase tracking-wider text-doc-navy">

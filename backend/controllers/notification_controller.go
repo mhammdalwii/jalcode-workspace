@@ -130,7 +130,7 @@ func GetNotifications(c *gin.Context) {
 		}
 		data = append(data, gin.H{
 			"id": n.ID, "type": n.Type, "title": n.Title, "body": n.Body,
-			"task_id": n.TaskID, "project_id": n.ProjectID, "content_id": n.ContentID, "actor": actor,
+			"task_id": n.TaskID, "project_id": n.ProjectID, "content_id": n.ContentID, "invoice_id": n.InvoiceID, "actor": actor,
 			"read_at": n.ReadAt, "created_at": n.CreatedAt,
 		})
 	}
@@ -192,6 +192,7 @@ func StartTaskReminders() {
 		for {
 			RunTaskReminders(time.Now())
 			RunContentReminders(time.Now())
+			RunInvoiceReminders(time.Now())
 			cleanupOldNotifications()
 			time.Sleep(time.Hour)
 		}

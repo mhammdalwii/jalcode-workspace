@@ -1011,6 +1011,7 @@ export default function DashboardPage() {
                 setIsFeeModalOpen(true);
               }}
               onRecordPayment={setPaymentInvoice}
+              onChanged={() => void mutateDashboard()}
             />
             <Pagination currentPage={invoicePage.currentPage} totalPages={invoicePage.totalPages} totalItems={invoicePage.totalItems} startIndex={invoicePage.startIndex} endIndex={invoicePage.endIndex} onPageChange={changePage(invoicePage.setPage)} />
           </WorkspaceCard>
@@ -1185,7 +1186,7 @@ export default function DashboardPage() {
           <span className="text-sm font-semibold text-slate-900">{current.label}</span>
         </div>
         <div className="flex items-center">
-          {role !== null && <NotificationBell className="md:hidden" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onOpenProject={openProjectFromNotification} onNewNotifications={() => void mutateTasks()} />}
+          {role !== null && <NotificationBell className="md:hidden" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onOpenProject={openProjectFromNotification} onOpenInvoices={() => handleTabChange("invoices")} onNewNotifications={() => void mutateTasks()} />}
           <button onClick={() => setIsPaletteOpen(true)} aria-label="Cari atau jalankan perintah" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100">
             <Search size={20} />
           </button>
@@ -1240,7 +1241,7 @@ export default function DashboardPage() {
                 </>
               )}
               {isAdmin && <QuickAction icon={History} label="Riwayat Tim" onClick={() => setIsActivityPanelOpen(true)} />}
-              {role !== null && <NotificationBell className="hidden md:block" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onOpenProject={openProjectFromNotification} onNewNotifications={() => void mutateTasks()} />}
+              {role !== null && <NotificationBell className="hidden md:block" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onOpenProject={openProjectFromNotification} onOpenInvoices={() => handleTabChange("invoices")} onNewNotifications={() => void mutateTasks()} />}
               <button
                 onClick={() => setIsPaletteOpen(true)}
                 className="hidden h-9 items-center gap-2 rounded-lg border border-slate-200 bg-surface pl-3 pr-1.5 text-sm text-slate-400 shadow-sm transition hover:border-slate-300 hover:text-slate-600 md:inline-flex"

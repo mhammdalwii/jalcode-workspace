@@ -78,6 +78,9 @@ func GetInvoices(c *gin.Context) {
 
 			PaidAmount:      paid[inv.ID],
 			RemainingAmount: invoiceRemaining(inv, paid[inv.ID]),
+			TerminNo:        inv.TerminNo,
+			TerminTotal:     inv.TerminTotal,
+			TerminLabel:     inv.TerminLabel,
 		})
 	}
 
@@ -100,10 +103,7 @@ func CreateInvoice(c *gin.Context) {
 		return
 	}
 
-	var count int64
-	today := time.Now().Format("20060102")
-	config.DB.Model(&models.Invoice{}).Where("invoice_number LIKE ?", "INV-"+today+"%").Count(&count)
-	invoiceNumber := fmt.Sprintf("INV-%s-%03d", today, count+1)
+	invoiceNumber := nextInvoiceNumber(config.DB, time.Now())
 
 	issueDate := parseDateStr(req.IssueDate)
 	if issueDate == nil {
@@ -252,6 +252,7 @@ func DeleteInvoice(c *gin.Context) {
 
 	// GORM otomatis menghapus items karena ada constraint OnDelete:CASCADE
 	config.DB.Delete(&invoice)
+	config.DB.Where("invoice_id = ?", invoice.ID).Delete(&models.Notification{}) // pengingat tagihan ini tidak relevan lagi
 	utils.LogActivity(middleware.CurrentUserID(c), "Menghapus tagihan", invoice.InvoiceNumber)
 	if config.RDB != nil {
 		config.RDB.Del(config.Ctx, "dashboard_utama_data")

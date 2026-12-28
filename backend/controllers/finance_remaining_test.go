@@ -28,3 +28,30 @@ func TestRecordableRemaining(t *testing.T) {
 		}
 	}
 }
+
+func TestSplitTermin(t *testing.T) {
+	plans := splitTermin(10_000_001, 40, 40)
+	if len(plans) != 3 {
+		t.Fatalf("want 3 termin, got %d", len(plans))
+	}
+	var sum int64
+	for _, p := range plans {
+		sum += p.Amount
+	}
+	if sum != 10_000_001 {
+		t.Errorf("jumlah termin %d, want 10000001", sum)
+	}
+	if plans[0].Amount != 4_000_000 || plans[2].Percent != 20 {
+		t.Errorf("unexpected split: %+v", plans)
+	}
+	if got := splitTermin(5_000_000, 50, 0); len(got) != 2 || got[1].Amount != 2_500_000 {
+		t.Errorf("tanpa termin 2: %+v", got)
+	}
+}
+
+func TestDraftInvoiceNotReceivable(t *testing.T) {
+	inv := models.Invoice{Status: "Draft", Amount: 1_000_000}
+	if invoiceRemaining(inv, 0) != 0 || recordableRemaining(inv, 0) != 0 {
+		t.Error("invoice draf tidak boleh dihitung piutang / bisa dibayar")
+	}
+}

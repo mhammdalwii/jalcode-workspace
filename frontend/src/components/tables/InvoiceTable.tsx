@@ -1,12 +1,15 @@
 import { useRef, useState } from "react";
-import { Pencil, Trash2, Printer, ReceiptText, Calendar, FileDown, Calculator, HandCoins } from "lucide-react";
+import { Pencil, Trash2, Printer, ReceiptText, Calendar, FileDown, Calculator, HandCoins, Send, MessageCircle } from "lucide-react";
 import { Invoice, Project } from "@/types";
 import { useMySignature } from "@/utils/signatures";
 import toast from "react-hot-toast";
 import { useReactToPrint } from "react-to-print"; // 🚀 IMPORT REACT-TO-PRINT
 import InvoiceTemplate from "@/components/ui/InvoiceTemplate";
 import ConfirmModal from "@/components/ui/ConfirmModal";
-import { Badge, Button, EmptyState, IconButton, formatDate, rupiah, statusTone, table, cn } from "@/components/ui/kit";
+import { Badge, Button, EmptyState, Field, IconButton, Modal, formatDate, inputClass, rupiah, statusTone, table, cn } from "@/components/ui/kit";
+import { fetchWithAuth } from "@/utils/fetchApi";
+import { companyFromAgency } from "@/utils/company";
+import { invoiceReminderMessage, whatsappLink } from "@/utils/invoiceReminder";
 
 interface InvoiceTableProps {
   invoices: Invoice[];
@@ -26,10 +29,13 @@ interface InvoiceTableProps {
   exportInvoices?: Invoice[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   agencyProfile: any;
+  /** Dipanggil setelah data tagihan berubah dari tabel (mis. invoice draf diterbitkan). */
+  onChanged?: () => void;
 }
 
 /** Label Indonesia untuk status invoice (nilai asli tetap Paid/Unpaid/Overdue). */
 const STATUS_LABELS: Record<string, string> = {
+  Draft: "Draf",
   Paid: "Lunas",
   Unpaid: "Belum dibayar",
   Overdue: "Jatuh tempo",
@@ -38,7 +44,7 @@ const STATUS_LABELS: Record<string, string> = {
 /** Samakan kapitalisasi status (mis. "paid" → "Paid") hanya untuk tampilan. */
 const normalizeStatus = (status: string) => Object.keys(STATUS_LABELS).find((k) => k.toLowerCase() === (status || "").toLowerCase()) ?? status;
 
-export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canDelete = false, agencyProfile, onCalculateFee, onRecordPayment, exportInvoices, projects = [], signAsFounder = false }: InvoiceTableProps) {
+export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canDelete = false, agencyProfile, onCalculateFee, onRecordPayment, exportInvoices, projects = [], signAsFounder = false, onChanged }: InvoiceTableProps) {
   const { signature: mySignature } = useMySignature(signAsFounder);
   const allInvoices = exportInvoices ?? invoices;
   const printRef = useRef<HTMLDivElement>(null);
@@ -47,6 +53,36 @@ export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canD
 
   // STATE UNTUK KONTROL MODAL HAPUS
   const [deleteModalId, setDeleteModalId] = useState<number | null>(null);
+  // Terbitkan invoice draf (termin SPK yang sudah waktunya ditagih)
+  const [issuing, setIssuing] = useState<Invoice | null>(null);
+  const [issueDueDays, setIssueDueDays] = useState(7);
+  const [issueLoading, setIssueLoading] = useState(false);
+
+  const clientOf = (inv: Invoice) => projects.find((p) => p.id === inv.project_id)?.client ?? null;
+
+  const issueInvoice = async () => {
+    if (!issuing) return;
+    setIssueLoading(true);
+    try {
+      const res = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/api/invoices/${issuing.id}/issue`, { method: "POST", body: JSON.stringify({ due_days: issueDueDays }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || "Gagal menerbitkan invoice");
+      toast.success(`${issuing.invoice_number} diterbitkan`);
+      setIssuing(null);
+      onChanged?.();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal menerbitkan invoice");
+    } finally {
+      setIssueLoading(false);
+    }
+  };
+
+  const remindClient = (inv: Invoice) => {
+    const client = clientOf(inv);
+    const text = invoiceReminderMessage(inv, companyFromAgency(agencyProfile), client?.name);
+    window.open(whatsappLink(client?.phone, text), "_blank", "noopener,noreferrer");
+    if (!client?.phone) toast("Nomor WhatsApp klien belum diisi — pilih kontaknya di WhatsApp", { icon: "ℹ️" });
+  };
 
   // --- FUNGSI EXPORT KE CSV (EXCEL) ---
   const handleExportCSV = () => {
@@ -121,6 +157,8 @@ export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canD
           <tbody className={table.tbody}>
             {invoices.map((inv) => {
               const isPrinting = printingId === inv.id;
+              const isDraft = normalizeStatus(inv.status) === "Draft";
+              const canRemind = !isDraft && (inv.remaining_amount ?? 0) > 0;
               return (
                 <tr key={inv.id} className={table.tr}>
                   <td className={table.td}>
@@ -134,12 +172,24 @@ export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canD
                       </div>
                     </div>
                   </td>
-                  <td data-label="Layanan" className={`${table.td} font-medium text-slate-700`}>{inv.service_type}</td>
+                  <td data-label="Layanan" className={table.td}>
+                    <p className="font-medium text-slate-700">{inv.service_type}</p>
+                    {!!inv.termin_no && !!inv.termin_total && (
+                      <p className="text-xs text-slate-500">
+                        Termin {inv.termin_no}/{inv.termin_total}
+                        {inv.termin_label ? ` · ${inv.termin_label}` : ""}
+                      </p>
+                    )}
+                  </td>
                   <td data-label="Tenggat" className={table.td}>
-                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                      <Calendar size={14} className="text-slate-400" />
-                      {formatDate(inv.due_date)}
-                    </span>
+                    {isDraft ? (
+                      <span className="text-xs text-slate-500">Belum diterbitkan</span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <Calendar size={14} className="text-slate-400" />
+                        {formatDate(inv.due_date)}
+                      </span>
+                    )}
                   </td>
                   <td data-label="Nominal" className={`${table.td} whitespace-nowrap tabular-nums sm:text-right`}>
                     <p className="font-semibold text-slate-900">{rupiah(inv.amount)}</p>
@@ -154,6 +204,8 @@ export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canD
                   {isAdmin && (
                     <td className={cn(table.td, table.actionsCell)}>
                       <div className={table.actions}>
+                        {isDraft && <IconButton icon={Send} label="Terbitkan invoice" tone="primary" onClick={() => { setIssueDueDays(7); setIssuing(inv); }} />}
+                        {canRemind && <IconButton icon={MessageCircle} label="Ingatkan klien via WhatsApp" tone="success" onClick={() => remindClient(inv)} />}
                         {onRecordPayment && (inv.remaining_amount ?? 0) > 0 && <IconButton icon={HandCoins} label="Catat pembayaran" tone="success" onClick={() => onRecordPayment(inv)} />}
                         {onCalculateFee && <IconButton icon={Calculator} label="Hitung profit sharing" tone="success" onClick={() => onCalculateFee(inv)} />}
                         <IconButton icon={Pencil} label="Edit tagihan" tone="primary" onClick={() => onEdit(inv)} />
@@ -177,9 +229,38 @@ export default function InvoiceTable({ invoices, onEdit, onDelete, isAdmin, canD
         ref={printRef}
         invoice={selectedInvoiceForPrint}
         agency={agencyProfile}
-        client={projects.find((p) => p.id === selectedInvoiceForPrint?.project_id)?.client ?? null}
+        client={selectedInvoiceForPrint ? clientOf(selectedInvoiceForPrint) : null}
         issuerSignature={signAsFounder ? mySignature : null}
       />
+
+      {issuing && (
+        <Modal
+          isOpen
+          onClose={() => setIssuing(null)}
+          locked={issueLoading}
+          icon={Send}
+          size="sm"
+          title="Terbitkan invoice"
+          description={`${issuing.invoice_number} · ${rupiah(issuing.amount)}`}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setIssuing(null)} disabled={issueLoading}>
+                Batal
+              </Button>
+              <Button icon={Send} onClick={issueInvoice} loading={issueLoading}>
+                Terbitkan
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">Tanggal terbit menjadi hari ini dan invoice mulai dihitung sebagai piutang. Setelah itu Anda bisa mencetaknya atau mengingatkan klien lewat WhatsApp.</p>
+            <Field label="Jatuh tempo (hari setelah terbit)" htmlFor="issue-due-days">
+              <input id="issue-due-days" type="number" min={1} max={90} value={issueDueDays} onChange={(e) => setIssueDueDays(Math.min(90, Math.max(1, Number(e.target.value) || 1)))} className={inputClass()} />
+            </Field>
+          </div>
+        </Modal>
+      )}
 
       <ConfirmModal
         isOpen={deleteModalId !== null}

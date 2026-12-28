@@ -32,6 +32,12 @@ const (
 	NotifDocumentSigned     = "document_signed"      // klien sudah menandatangani dokumen
 )
 
+// Jenis notifikasi tagihan (untuk Founder & Admin).
+const (
+	NotifInvoiceDueSoon = "invoice_due_soon" // jatuh tempo dalam 3 hari
+	NotifInvoiceOverdue = "invoice_overdue"  // lewat jatuh tempo, belum lunas
+)
+
 // Notification adalah pemberitahuan untuk satu penerima.
 // TaskID/ProjectID/ContentID sengaja tanpa foreign key: notifikasinya dihapus manual saat tugas/konten dihapus.
 type Notification struct {
@@ -46,6 +52,7 @@ type Notification struct {
 	TaskID    *uint       `json:"task_id" gorm:"index"`
 	ProjectID *uint       `json:"project_id"`
 	ContentID *uint       `json:"content_id" gorm:"index"`
+	InvoiceID *uint       `json:"invoice_id" gorm:"index"`
 	ReadAt    *time.Time  `json:"read_at"`
 	CreatedAt time.Time   `json:"created_at" gorm:"index:idx_notif_user_created,priority:2"`
 }
