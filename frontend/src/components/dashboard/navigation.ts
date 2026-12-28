@@ -1,6 +1,6 @@
-import { Wallet, Briefcase, Building2, CalendarRange, ClipboardCheck, GraduationCap, LayoutDashboard, ListChecks, Receipt, Settings, Tags, Users, type LucideIcon } from "lucide-react";
+import { Wallet, Briefcase, Building2, CalendarRange, ClipboardCheck, GraduationCap, Handshake, LayoutDashboard, ListChecks, Receipt, Settings, Tags, Users, type LucideIcon } from "lucide-react";
 
-export type TabId = "dashboard" | "projects" | "tasks" | "finance" | "invoices" | "pricelist" | "teams" | "clients" | "mentees" | "contents" | "meetings" | "settings";
+export type TabId = "dashboard" | "projects" | "tasks" | "finance" | "quotations" | "invoices" | "pricelist" | "teams" | "clients" | "mentees" | "contents" | "meetings" | "settings";
 
 export interface NavItem {
   id: TabId;
@@ -80,6 +80,15 @@ export const NAV_GROUPS: NavGroup[] = [
         description: "Saldo rekening, uang masuk & keluar, untung, dan komisi tim.",
         icon: Wallet,
         preload: () => import("@/components/finance/FinanceView"),
+        adminOnly: true,
+      },
+      {
+        id: "quotations",
+        slug: "penawaran",
+        label: "Penawaran",
+        description: "Pipeline quotation: terkirim, negosiasi, diterima, atau ditolak klien.",
+        icon: Handshake,
+        preload: () => import("@/components/quotations/QuotationPipeline"),
         adminOnly: true,
       },
       {

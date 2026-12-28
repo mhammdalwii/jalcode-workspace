@@ -1,5 +1,5 @@
 import { useState, useEffect, forwardRef } from "react";
-import { Save, Lock, LogOut, Building, ShieldCheck, EyeOff, Eye, Info, ListTree, Plus, Trash2, Tag, PenLine, type LucideIcon } from "lucide-react";
+import { Save, Lock, LogOut, Building, ShieldCheck, EyeOff, Eye, Info, ListTree, Plus, Trash2, Tag, PenLine, ClipboardList, type LucideIcon } from "lucide-react";
 import toast from "react-hot-toast";
 
 // IMPORT ZOD & REACT-HOOK-FORM
@@ -14,6 +14,7 @@ import ConfirmModal from "@/components/ui/ConfirmModal";
 import { mutate } from "swr";
 import { AGENCY_KEY, type AgencyProfileData } from "@/utils/company";
 import MySignatureSettings from "@/components/dashboard/MySignatureSettings";
+import TaskTemplateManager from "@/components/ui/TaskTemplateManager";
 import { Button, IconButton, Field, Badge, EmptyState, inputClass, cn } from "@/components/ui/kit";
 
 const securitySchema = z
@@ -33,13 +34,16 @@ interface SettingsViewProps {
   onSuccess: () => void;
   /** Profil agensi (logo, nama, kontak di dokumen) hanya diubah Founder. */
   canEditAgency?: boolean;
+  /** Kelola template tugas proyek (Admin & Founder). */
+  canManageTemplates?: boolean;
 }
 
-type SubTab = "profile" | "security" | "categories" | "signature";
+type SubTab = "profile" | "security" | "categories" | "templates" | "signature";
 
 const TABS: { id: SubTab; label: string; icon: LucideIcon }[] = [
   { id: "profile", label: "Profil Agensi", icon: Building },
   { id: "categories", label: "Master Kategori", icon: ListTree },
+  { id: "templates", label: "Template tugas", icon: ClipboardList },
   { id: "signature", label: "Tanda tangan", icon: PenLine },
   { id: "security", label: "Keamanan", icon: ShieldCheck },
 ];
@@ -97,7 +101,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(function 
   );
 });
 
-export default function SettingsView({ onSuccess, canEditAgency = false }: SettingsViewProps) {
+export default function SettingsView({ onSuccess, canEditAgency = false, canManageTemplates = false }: SettingsViewProps) {
   const [activeSubTab, setActiveSubTab] = useState<SubTab>("profile");
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -268,7 +272,7 @@ export default function SettingsView({ onSuccess, canEditAgency = false }: Setti
       <div className="space-y-5">
         {/* NAVIGASI SUB-TAB */}
         <div role="tablist" aria-label="Menu pengaturan" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl border border-slate-200/70 bg-surface p-1 shadow-sm">
-          {TABS.map(({ id, label, icon: Icon }) => {
+          {TABS.filter((t) => t.id !== "templates" || canManageTemplates).map(({ id, label, icon: Icon }) => {
             const active = activeSubTab === id;
             return (
               <button
@@ -386,6 +390,17 @@ export default function SettingsView({ onSuccess, canEditAgency = false }: Setti
                   </ul>
                 )}
               </div>
+            </SettingsCard>
+          </div>
+        )}
+
+        {activeSubTab === "templates" && canManageTemplates && (
+          <div className="animate-in">
+            <SettingsCard
+              title="Template tugas proyek"
+              description="Daftar tugas standar per jenis proyek. Pakai dari panel detail proyek: tugas dibuat otomatis dengan tenggat dihitung dari tanggal mulai."
+            >
+              <TaskTemplateManager />
             </SettingsCard>
           </div>
         )}

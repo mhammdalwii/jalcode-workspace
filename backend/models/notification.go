@@ -38,6 +38,14 @@ const (
 	NotifInvoiceOverdue = "invoice_overdue"  // lewat jatuh tempo, belum lunas
 )
 
+// Jenis notifikasi penawaran (quotation) dan pajak (untuk Founder & Admin).
+const (
+	NotifQuotationFollowUp = "quotation_followup" // terkirim ≥7 hari tanpa keputusan klien
+	NotifQuotationAccepted = "quotation_accepted" // klien menyetujui penawaran
+	NotifQuotationRejected = "quotation_rejected" // klien menolak penawaran
+	NotifTaxReminder       = "tax_reminder"       // pengingat setor PPh Final bulan lalu
+)
+
 // Notification adalah pemberitahuan untuk satu penerima.
 // TaskID/ProjectID/ContentID sengaja tanpa foreign key: notifikasinya dihapus manual saat tugas/konten dihapus.
 type Notification struct {
@@ -53,6 +61,8 @@ type Notification struct {
 	ProjectID *uint       `json:"project_id"`
 	ContentID *uint       `json:"content_id" gorm:"index"`
 	InvoiceID *uint       `json:"invoice_id" gorm:"index"`
-	ReadAt    *time.Time  `json:"read_at"`
-	CreatedAt time.Time   `json:"created_at" gorm:"index:idx_notif_user_created,priority:2"`
+	// QuotationID: penawaran terkait (tanpa foreign key; dihapus manual bersama quotation-nya).
+	QuotationID *uint      `json:"quotation_id" gorm:"index"`
+	ReadAt      *time.Time `json:"read_at"`
+	CreatedAt   time.Time  `json:"created_at" gorm:"index:idx_notif_user_created,priority:2"`
 }

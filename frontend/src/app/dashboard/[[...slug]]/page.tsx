@@ -98,6 +98,7 @@ const NotificationBell = dynamic(() => import("@/components/ui/NotificationBell"
 const DashboardOverview = dynamic(() => import("@/components/dashboard/DashboardOverview"), { loading: FeatureLoading });
 const SettingsView = dynamic(() => import("@/components/dashboard/SettingsView"), { loading: FeatureLoading });
 const FinanceView = dynamic(() => import("@/components/finance/FinanceView"), { loading: FeatureLoading });
+const QuotationPipeline = dynamic(() => import("@/components/quotations/QuotationPipeline"), { loading: FeatureLoading });
 const InvoicePaymentModal = dynamic(() => import("@/components/finance/InvoicePaymentModal"), { ssr: false });
 const ProjectModal = dynamic(() => import("@/components/ui/ProjectModal"), { ssr: false });
 const ClientModal = dynamic(() => import("@/components/ui/ClientModal"), { ssr: false });
@@ -981,6 +982,16 @@ export default function DashboardPage() {
           />
         );
 
+      case "quotations":
+        if (role !== null && !isAdmin) {
+          return (
+            <WorkspaceCard>
+              <EmptyState icon={Lock} title="Khusus Admin & Founder" description="Pipeline penawaran hanya dapat diakses oleh Admin dan Founder." />
+            </WorkspaceCard>
+          );
+        }
+        return <QuotationPipeline projects={projects} isFounder={isFounder} onOpenProject={openProjectFromNotification} onProjectsChanged={() => void mutateDashboard()} />;
+
       case "invoices":
         if (role !== null && !isAdmin) {
           return (
@@ -1141,7 +1152,7 @@ export default function DashboardPage() {
       case "settings":
         return (
           <div className="animate-in">
-            <SettingsView onSuccess={mutateDashboard} canEditAgency={isFounder} />
+            <SettingsView onSuccess={mutateDashboard} canEditAgency={isFounder} canManageTemplates={isAdmin} />
           </div>
         );
 
@@ -1186,7 +1197,7 @@ export default function DashboardPage() {
           <span className="text-sm font-semibold text-slate-900">{current.label}</span>
         </div>
         <div className="flex items-center">
-          {role !== null && <NotificationBell className="md:hidden" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onOpenProject={openProjectFromNotification} onOpenInvoices={() => handleTabChange("invoices")} onNewNotifications={() => void mutateTasks()} />}
+          {role !== null && <NotificationBell className="md:hidden" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onOpenProject={openProjectFromNotification} onOpenInvoices={() => handleTabChange("invoices")} onOpenQuotations={() => handleTabChange("quotations")} onOpenFinance={() => handleTabChange("finance")} onNewNotifications={() => void mutateTasks()} />}
           <button onClick={() => setIsPaletteOpen(true)} aria-label="Cari atau jalankan perintah" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100">
             <Search size={20} />
           </button>
@@ -1241,7 +1252,7 @@ export default function DashboardPage() {
                 </>
               )}
               {isAdmin && <QuickAction icon={History} label="Riwayat Tim" onClick={() => setIsActivityPanelOpen(true)} />}
-              {role !== null && <NotificationBell className="hidden md:block" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onOpenProject={openProjectFromNotification} onOpenInvoices={() => handleTabChange("invoices")} onNewNotifications={() => void mutateTasks()} />}
+              {role !== null && <NotificationBell className="hidden md:block" onOpenTask={openTaskFromNotification} onOpenContent={openContentFromNotification} onOpenProject={openProjectFromNotification} onOpenInvoices={() => handleTabChange("invoices")} onOpenQuotations={() => handleTabChange("quotations")} onOpenFinance={() => handleTabChange("finance")} onNewNotifications={() => void mutateTasks()} />}
               <button
                 onClick={() => setIsPaletteOpen(true)}
                 className="hidden h-9 items-center gap-2 rounded-lg border border-slate-200 bg-surface pl-3 pr-1.5 text-sm text-slate-400 shadow-sm transition hover:border-slate-300 hover:text-slate-600 md:inline-flex"

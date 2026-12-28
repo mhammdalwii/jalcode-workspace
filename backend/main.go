@@ -75,6 +75,8 @@ func main() {
 		&models.FinanceAccount{},
 		&models.FinanceTransaction{},
 		&models.FinancePeriodLock{},
+		&models.Quotation{},
+		&models.TaskTemplate{},
 		&models.Notification{},
 	)
 
@@ -161,6 +163,7 @@ func main() {
 	routes.SetupNotificationRoutes(r)
 	routes.SetupSignatureRoutes(r)
 	routes.SetupFinanceRoutes(r)
+	routes.SetupQuotationRoutes(r)
 
 	// Pengingat tenggat tugas (notifikasi "tenggat besok" & "terlambat")
 	controllers.StartTaskReminders()

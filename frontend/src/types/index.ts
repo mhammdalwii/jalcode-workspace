@@ -112,7 +112,11 @@ export type NotificationType =
   | "document_sign_needed"
   | "document_signed"
   | "invoice_due_soon"
-  | "invoice_overdue";
+  | "invoice_overdue"
+  | "quotation_followup"
+  | "quotation_accepted"
+  | "quotation_rejected"
+  | "tax_reminder";
 
 export interface AppNotification {
   id: number;
@@ -123,6 +127,7 @@ export interface AppNotification {
   project_id?: number | null;
   content_id?: number | null;
   invoice_id?: number | null;
+  quotation_id?: number | null;
   actor?: { id: number; name: string } | null;
   read_at?: string | null;
   created_at: string;

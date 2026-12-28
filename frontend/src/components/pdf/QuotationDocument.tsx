@@ -24,15 +24,19 @@ interface QuotationProps {
   company?: CompanyInfo;
   /** Tanda tangan penerbit (Founder) yang tersimpan. */
   issuerSignature?: string | null;
+  /** Nomor & tanggal dari penawaran yang tersimpan; kosong = pratinjau penawaran baru. */
+  number?: string;
+  issueDate?: string; // YYYY-MM-DD
 }
 
-const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project, items, scope, company = DEFAULT_COMPANY, issuerSignature }, ref) => {
+const QuotationDocument = forwardRef<HTMLDivElement, QuotationProps>(({ project, items, scope, company = DEFAULT_COMPANY, issuerSignature, number, issueDate }, ref) => {
   const totalInvestasi = items.reduce((acc, curr) => acc + curr.cost, 0);
   const totalWaktu = items.reduce((acc, curr) => acc + (Number(curr.duration) || 0), 0);
 
-  const todayDate = new Date();
+  const parsedIssue = issueDate ? new Date(`${issueDate.slice(0, 10)}T00:00:00`) : null;
+  const todayDate = parsedIssue && !Number.isNaN(parsedIssue.getTime()) ? parsedIssue : new Date();
   const tanggal = todayDate.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  const docNumber = `PH/JC/${todayDate.getFullYear()}/${project.id.toString().padStart(4, "0")}`;
+  const docNumber = number || `PH/JC/${todayDate.getFullYear()}/DRAF`;
   const validUntil = new Date(todayDate);
   validUntil.setDate(validUntil.getDate() + 14);
 
