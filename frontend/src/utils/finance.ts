@@ -190,3 +190,18 @@ export const dayLabel = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 };
+
+/** Data kuitansi satu pembayaran klien (GET /api/finance/transactions/:id/kuitansi). */
+export interface KuitansiData {
+  number: string;
+  date: string; // YYYY-MM-DD
+  amount: number;
+  description: string;
+  account: { name?: string; type?: string };
+  invoice: { id: number; number: string; amount: number; termin_no: number; termin_total: number; termin_label: string };
+  project: { id: number; title: string };
+  client: { name?: string; company?: string; address?: string };
+  /** Total dibayar untuk invoice ini sampai (dan termasuk) pembayaran ini. */
+  paid_to_date: number;
+  remaining_after: number;
+}
